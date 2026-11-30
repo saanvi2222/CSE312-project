@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"log"
 	"regexp"
 	"strings"
 	"time"
@@ -191,6 +192,20 @@ func (c *Client) ReadPump(hub *Hub) { // reads messages from this browser and ac
 				Text:        content,
 				Timestamp:   time.Now().Format("15:04"),
 			}, "")
+
+		case "ai_question": // Objective 4: AI tutor
+			question := strings.TrimSpace(msg.Text)
+			length := utf8.RuneCountInString(question)
+			if length == 0 || length > maxQuestionLen || !IsValidTopic(msg.Topic) {
+				continue
+			}
+			if !aiLimiter.Allow(c.Username) {
+				hub.SendTo(c.SocketID, AIChatMessage{MessageType: "ai_answer", Username: c.Username, Topic: msg.Topic,
+					Text: "Please wait a few seconds before asking again.", IsError: true})
+				continue
+			}
+			hub.AddAIChat(AIChatMessage{MessageType: "ai_question", Username: c.Username, Topic: msg.Topic, Text: question})
+			go askTutor(hub, c.Username, msg.Topic, question) // in the background, so this user can keep drawing
 		}
 	}
 }
@@ -223,4 +238,17 @@ func (c *Client) WritePump() { // the only goroutine that writes to this connect
 
 func onBoard(x, y float64) bool {
 	return x >= 0 && x <= BoardWidth && y >= 0 && y <= BoardHeight
+}
+
+func askTutor(hub *Hub, username, topic, question string) { // asks Gemini and shares the answer with the whole board
+	slides := SlidesForTopic(topic)
+	answer, err := AskGemini(tutorPrompt(topic, hub.BoardTexts(), slides), question)
+	answer, sources := ResolveCitations(answer, slides) // [S3] -> "(Cookies, slide 7: ...)" plus links
+	reply := AIChatMessage{MessageType: "ai_answer", Username: username, Topic: topic, Text: answer, Sources: sources}
+	if err != nil {
+		log.Println("tutor error:", err)
+		reply.Text = "Sorry, the tutor couldn't answer: " + err.Error()
+		reply.IsError = true
+	}
+	hub.AddAIChat(reply)
 }

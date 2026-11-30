@@ -76,7 +76,9 @@ func main() {
 	router.GET("/register", registerPageHandler)
 	router.GET("/", homePageHandler(db, pubKey))
 
-	//ive whiteboard
+	//live whiteboard
+	LoadSyllabus() // Objective 4: course text for the AI tutor
+	LoadLectures() // Objective 4: lecture slides the tutor answers from and cites
 	hub := NewHub()
 	router.GET("/board", BoardPageHandler(pubKey))
 	router.GET("/ws", WebSocketHandler(hub, pubKey, db))
