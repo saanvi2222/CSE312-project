@@ -13,49 +13,106 @@ const (
 	BoardHeight = 900
 	MaxStrokes  = 50000 // cap the history
 	MaxTexts    = 2000  // cap the number of text boxes
+	MaxQueue    = 50
 )
 
 type Hub struct {
-	Mu      sync.RWMutex
-	Clients map[string]*Client //unique socket id
-	Strokes []DrawingMessage
-	Texts   []TextMessage // every piece of text on the board
+	Mu       sync.RWMutex
+	Clients  map[string]*Client // unique socket id
+	Strokes  []DrawingMessage
+	Texts    []TextMessage // every piece of text on the board
+	Queue    []QueueEntry
+	Admitted string // username of student currently admitted to draw
 }
 
 func NewHub() *Hub {
-	return &Hub{Clients: make(map[string]*Client)}
+	return &Hub{
+		Clients: make(map[string]*Client),
+		Queue:   []QueueEntry{},
+	}
 }
 
-func (h *Hub) Register(client *Client) { //adds a client, sends them the current board, and updates
+func (h *Hub) CanEditBoard(client *Client) bool {
+	if client.Role == "TA" {
+		return true
+	}
+	h.Mu.RLock()
+	defer h.Mu.RUnlock()
+	return h.Admitted != "" && h.Admitted == client.Username
+}
+
+func (h *Hub) Register(client *Client) {
 	h.Mu.Lock()
 	h.Clients[client.SocketID] = client
 	history := make([]DrawingMessage, len(h.Strokes))
 	copy(history, h.Strokes)
 	texts := make([]TextMessage, len(h.Texts))
 	copy(texts, h.Texts)
+	admitted := h.Admitted
 	h.Mu.Unlock()
 
-	client.SendJSON(WelcomeMessage{MessageType: "welcome", Username: client.Username, Role:client.Role})
-	client.SendJSON(InitStrokesMessage{MessageType: "init_strokes", Strokes: history, Texts: texts})
+	client.SendJSON(WelcomeMessage{
+		MessageType: "welcome",
+		Username:    client.Username,
+		Role:        client.Role,
+		Admitted:    admitted,
+	})
+	client.SendJSON(InitStrokesMessage{
+		MessageType: "init_strokes",
+		Strokes:     history,
+		Texts:       texts,
+	})
 	h.BroadcastActiveUsers()
+	h.BroadcastQueueState()
 }
 
-func (h *Hub) Unregister(socketID string) { // removes a client and tells everyone they left
+func (h *Hub) Unregister(socketID string) {
+	var leftUsername string
+	var queueChanged bool
+
 	h.Mu.Lock()
 	client, exists := h.Clients[socketID]
 	if exists {
+		leftUsername = client.Username
 		delete(h.Clients, socketID)
 		close(client.Send)
+
+		// If this client has no other active sockets, clean up queue/admitted state
+		stillConnected := false
+		for _, c := range h.Clients {
+			if c.Username == leftUsername {
+				stillConnected = true
+				break
+			}
+		}
+		if !stillConnected {
+			filtered := h.Queue[:0]
+			for _, q := range h.Queue {
+				if q.Username != leftUsername {
+					filtered = append(filtered, q)
+				} else {
+					queueChanged = true
+				}
+			}
+			h.Queue = filtered
+			if h.Admitted == leftUsername {
+				h.Admitted = ""
+				queueChanged = true
+			}
+		}
 	}
 	h.Mu.Unlock()
 
 	if exists {
-		h.Broadcast(UserLeftMessage{MessageType: "user_left", Username: client.Username}, "")
+		h.Broadcast(UserLeftMessage{MessageType: "user_left", Username: leftUsername}, "")
 		h.BroadcastActiveUsers()
+		if queueChanged {
+			h.BroadcastQueueState()
+		}
 	}
 }
 
-func (h *Hub) Broadcast(msg any, exceptID string) { //sends a message to every client except the one with exceptID
+func (h *Hub) Broadcast(msg any, exceptID string) {
 	payload, err := json.Marshal(msg)
 	if err != nil {
 		return
@@ -69,7 +126,7 @@ func (h *Hub) Broadcast(msg any, exceptID string) { //sends a message to every c
 	}
 }
 
-func (h *Hub) AddStroke(stroke DrawingMessage) { // saves a segment so people who join later can see it
+func (h *Hub) AddStroke(stroke DrawingMessage) {
 	h.Mu.Lock()
 	if len(h.Strokes) < MaxStrokes {
 		h.Strokes = append(h.Strokes, stroke)
@@ -77,7 +134,7 @@ func (h *Hub) AddStroke(stroke DrawingMessage) { // saves a segment so people wh
 	h.Mu.Unlock()
 }
 
-func (h *Hub) EraseNear(x, y, radius float64) { //removes every segment that passes within radius of (x, y); board.html runs the same check
+func (h *Hub) EraseNear(x, y, radius float64) {
 	h.Mu.Lock()
 	kept := h.Strokes[:0]
 	for _, s := range h.Strokes {
@@ -97,7 +154,7 @@ func (h *Hub) EraseNear(x, y, radius float64) { //removes every segment that pas
 	h.Mu.Unlock()
 }
 
-func (h *Hub) AddText(text TextMessage) { //saves text so people who join later can see it
+func (h *Hub) AddText(text TextMessage) {
 	h.Mu.Lock()
 	if len(h.Texts) < MaxTexts {
 		h.Texts = append(h.Texts, text)
@@ -105,51 +162,126 @@ func (h *Hub) AddText(text TextMessage) { //saves text so people who join later 
 	h.Mu.Unlock()
 }
 
-func textNear(t TextMessage, x, y, radius float64) bool { //is (x, y) within radius of the text's box? board.html uses the same estimate
-	width := float64(utf8.RuneCountInString(t.Text)) * t.Size * 0.6 // estimated width: about 0.6 x font size per character
+func (h *Hub) ClearBoard() {
+	h.Mu.Lock()
+	h.Strokes = nil
+	h.Texts = nil
+	h.Mu.Unlock()
+}
+
+func (h *Hub) JoinOrUpdateQueue(username, question string) {
+	h.Mu.Lock()
+	for i, q := range h.Queue {
+		if q.Username == username {
+			h.Queue[i].Question = question
+			h.Mu.Unlock()
+			h.BroadcastQueueState()
+			return
+		}
+	}
+	if len(h.Queue) < MaxQueue {
+		h.Queue = append(h.Queue, QueueEntry{
+			Username: username,
+			Question: question,
+		})
+	}
+	h.Mu.Unlock()
+	h.BroadcastQueueState()
+}
+
+func (h *Hub) AdmitStudent(targetUsername string) {
+	h.Mu.Lock()
+	h.Admitted = targetUsername
+	h.Mu.Unlock()
+	h.BroadcastQueueState()
+}
+
+func (h *Hub) ResolveStudent(targetUsername string) {
+	h.Mu.Lock()
+	if targetUsername != "" {
+		filtered := h.Queue[:0]
+		for _, q := range h.Queue {
+			if q.Username != targetUsername {
+				filtered = append(filtered, q)
+			}
+		}
+		h.Queue = filtered
+		if h.Admitted == targetUsername {
+			h.Admitted = ""
+		}
+	} else if h.Admitted != "" {
+		current := h.Admitted
+		filtered := h.Queue[:0]
+		for _, q := range h.Queue {
+			if q.Username != current {
+				filtered = append(filtered, q)
+			}
+		}
+		h.Queue = filtered
+		h.Admitted = ""
+	}
+	h.Mu.Unlock()
+	h.BroadcastQueueState()
+}
+
+func (h *Hub) BroadcastQueueState() {
+	h.Mu.RLock()
+	qCopy := make([]QueueEntry, len(h.Queue))
+	copy(qCopy, h.Queue)
+	admitted := h.Admitted
+	h.Mu.RUnlock()
+
+	h.Broadcast(QueueStateMessage{
+		MessageType: "queue_state",
+		Queue:       qCopy,
+		Admitted:    admitted,
+	}, "")
+}
+
+func textNear(t TextMessage, x, y, radius float64) bool {
+	width := float64(utf8.RuneCountInString(t.Text)) * t.Size * 0.6
 	closestX := math.Max(t.X, math.Min(x, t.X+width))
 	closestY := math.Max(t.Y, math.Min(y, t.Y+t.Size))
 	return math.Hypot(x-closestX, y-closestY) <= radius
 }
 
-func distanceToSegment(px, py, ax, ay, bx, by float64) float64 { //shortest distance from point (px, py) to the segment (ax, ay)-(bx, by)
+func distanceToSegment(px, py, ax, ay, bx, by float64) float64 {
 	dx, dy := bx-ax, by-ay
 	lengthSq := dx*dx + dy*dy
 	t := 0.0
 	if lengthSq > 0 {
 		t = ((px-ax)*dx + (py-ay)*dy) / lengthSq
-		t = math.Max(0, math.Min(1, t)) // stay on the segment, not the infinite line
+		t = math.Max(0, math.Min(1, t))
 	}
-	cx, cy := ax+t*dx, ay+t*dy // closest point on the segment
+	cx, cy := ax+t*dx, ay+t*dy
 	return math.Hypot(px-cx, py-cy)
 }
+
 func (h *Hub) BroadcastActiveUsers() {
-    h.Mu.RLock()
+	h.Mu.RLock()
 
-    // Store each unique username together with their role.
-    seen := make(map[string]bool)
-    users := []ActiveUser{}
+	seen := make(map[string]bool)
+	users := []ActiveUser{}
 
-    for _, client := range h.Clients {
-        if !seen[client.Username] {
-            seen[client.Username] = true
+	for _, client := range h.Clients {
+		if !seen[client.Username] {
+			seen[client.Username] = true
 
-            users = append(users, ActiveUser{
-                Username: client.Username,
-                Role:     client.Role,
-            })
-        }
-    }
+			users = append(users, ActiveUser{
+				Username: client.Username,
+				Role:     client.Role,
+			})
+		}
+	}
 
-    h.Mu.RUnlock()
+	h.Mu.RUnlock()
 
-    // Sort users alphabetically by username.
-    sort.Slice(users, func(i, j int) bool {
-        return users[i].Username < users[j].Username
-    })
+	sort.Slice(users, func(i, j int) bool {
+		return users[i].Username < users[j].Username
+	})
 
-    h.Broadcast(ActiveUsersMessage{
-        MessageType: "active_users_list",
-        Users:       users,
-    }, "")
+	h.Broadcast(ActiveUsersMessage{
+		MessageType: "active_users_list",
+		Users:       users,
+	}, "")
 }

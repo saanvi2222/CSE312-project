@@ -2,37 +2,189 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Whiteboard</title>
+    <title>Whiteboard — Office Hours Studio</title>
     <style>
+        * { box-sizing: border-box; }
         body { margin: 0; font-family: sans-serif; background: #1e1e2e; color: #eee; }
-        #bar { display: flex; gap: 12px; align-items: center; padding: 8px 12px; background: #2a2a3d; flex-wrap: wrap; }
-        .tool { padding: 4px 10px; border-radius: 6px; border: 1px solid #555; background: #3a3a50; color: #eee; cursor: pointer; }
-        #textInput { position: absolute; z-index: 5; min-width: 160px; padding: 2px 4px; border: 2px dashed #0f766e; background: rgba(255,255,255,0.9); font-family: sans-serif; outline: none; }
-        .tool.active { background: #0f766e; border-color: #0f766e; }
-        .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
-        #layout { display: flex; gap: 12px; padding: 12px; }
-        /* The wrapper keeps the 16:9 board shape at any window size */
-        #wrap { position: relative; flex: 1; aspect-ratio: 16 / 9; max-height: calc(100vh - 80px); }
-        #canvas { width: 100%; height: 100%; background: #fff; border-radius: 6px; cursor: crosshair; display: block; }
+        #bar {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 8px 14px;
+            background: #2a2a3d;
+            flex-wrap: wrap;
+            border-bottom: 1px solid #3c3c56;
+        }
+        .pill-badge {
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            background: #3a3a50;
+            color: #2ee5c5;
+        }
+        .perm-badge {
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            background: #33294d;
+            color: #ddd6fe;
+        }
+        .perm-badge.can-edit {
+            background: #123d36;
+            color: #2ee5c5;
+        }
+        .tool {
+            padding: 4px 10px;
+            border-radius: 6px;
+            border: 1px solid #555;
+            background: #3a3a50;
+            color: #eee;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .tool:disabled { opacity: 0.45; cursor: not-allowed; }
+        .tool.active { background: #0f766e; border-color: #2ee5c5; }
+        .tool.danger { background: #5c2430; border-color: #e53935; }
+        .swatch { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+        #layout {
+            display: flex;
+            gap: 12px;
+            padding: 12px;
+            align-items: flex-start;
+        }
+        #wrap {
+            position: relative;
+            flex: 1;
+            aspect-ratio: 16 / 9;
+            max-height: calc(100vh - 80px);
+        }
+        #canvas {
+            width: 100%;
+            height: 100%;
+            background: #fff;
+            border-radius: 8px;
+            cursor: crosshair;
+            display: block;
+        }
+        #canvas.readonly { cursor: not-allowed; }
+        #textInput {
+            position: absolute;
+            z-index: 5;
+            min-width: 160px;
+            padding: 2px 4px;
+            border: 2px dashed #0f766e;
+            background: rgba(255,255,255,0.92);
+            font-family: sans-serif;
+            outline: none;
+        }
         #cursors { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
         .cursor { position: absolute; transform: translate(-5px, -5px); white-space: nowrap; }
         .cursor .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
         .cursor .label { font-size: 12px; color: #fff; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
-        #users { width: 180px; background: #2a2a3d; border-radius: 6px; padding: 10px; }
-        #users h3 { margin: 0 0 8px; font-size: 14px; }
-        #userList { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+
+        #sidebar {
+            width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: calc(100vh - 80px);
+        }
+        .panel {
+            background: #2a2a3d;
+            border: 1px solid #3c3c56;
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+        .panel h3 {
+            margin: 0 0 8px;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #c7ccd9;
+        }
+        #userList {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-size: 13px;
+            max-height: 110px;
+            overflow-y: auto;
+        }
+        #userList li { padding: 2px 0; }
+
+        .queue-item {
+            background: #1e1e2e;
+            border: 1px solid #3c3c56;
+            border-radius: 6px;
+            padding: 7px 8px;
+            margin-bottom: 6px;
+            font-size: 12.5px;
+        }
+        .queue-item.admitted {
+            border-color: #2ee5c5;
+            background: #162e2c;
+        }
+        .queue-q { color: #c7ccd9; margin-top: 3px; word-break: break-word; }
+        .queue-actions { display: flex; gap: 6px; margin-top: 6px; }
+        .mini-btn {
+            padding: 3px 8px;
+            font-size: 11.5px;
+            border-radius: 5px;
+            border: 1px solid #555;
+            background: #3a3a50;
+            color: #fff;
+            cursor: pointer;
+        }
+        .mini-btn.admit { background: #0f766e; border-color: #2ee5c5; }
+        .mini-btn.done { background: #4a3b69; }
+
+        .row-form { display: flex; gap: 6px; margin-top: 6px; }
+        .row-form input {
+            flex: 1;
+            min-width: 0;
+            padding: 6px 8px;
+            border-radius: 6px;
+            border: 1px solid #555;
+            background: #1e1e2e;
+            color: #fff;
+            font-size: 12.5px;
+        }
+        #chatLog {
+            height: 150px;
+            overflow-y: auto;
+            background: #1e1e2e;
+            border: 1px solid #3c3c56;
+            border-radius: 6px;
+            padding: 8px;
+            font-size: 12.5px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .chat-msg .meta { font-size: 11px; color: #9ea5b8; }
+        .chat-msg .body { color: #f3f4f6; word-break: break-word; }
+        #notice {
+            font-size: 12px;
+            color: #fde68a;
+            min-height: 16px;
+        }
     </style>
 </head>
 <body>
 <div id="bar">
     <span>You are <b id="me">connecting...</b></span>
-    <span id="status">connecting</span>
+    <span id="status" class="pill-badge">connecting</span>
+    <span id="permBadge" class="perm-badge">View Only</span>
+
     <span>Color:</span>
     <div class="swatch" style="background:#000000" data-color="#000000"></div>
     <div class="swatch" style="background:#e53935" data-color="#e53935"></div>
     <div class="swatch" style="background:#1e88e5" data-color="#1e88e5"></div>
     <div class="swatch" style="background:#43a047" data-color="#43a047"></div>
     <input type="color" id="colorPicker" value="#000000">
+
     <span>Tool:</span>
     <button id="penBtn" class="tool active">✏️ Pen</button>
     <button id="eraserBtn" class="tool">🧽 Eraser</button>
@@ -42,6 +194,7 @@
         <option value="24" selected>Medium</option>
         <option value="40">Large</option>
     </select>
+    <button id="clearBtn" class="tool danger" hidden>🗑️ Clear Board</button>
 </div>
 
 <div id="layout">
@@ -50,10 +203,33 @@
         <div id="cursors"></div>
         <input id="textInput" type="text" maxlength="200" placeholder="Type, then Enter" hidden>
     </div>
-    <div id="users">
-        <h3>On this board</h3>
-        <ul id="userList"></ul>
-    </div>
+
+    <aside id="sidebar">
+        <div id="notice"></div>
+
+        <div class="panel">
+            <h3>On this board</h3>
+            <ul id="userList"></ul>
+        </div>
+
+        <div class="panel">
+            <h3>Help Queue</h3>
+            <div id="queueList"></div>
+            <form id="queueForm" class="row-form">
+                <input id="queueInput" type="text" maxlength="240" placeholder="What are you stuck on?">
+                <button type="submit" class="mini-btn admit">Ask</button>
+            </form>
+        </div>
+
+        <div class="panel">
+            <h3>Live Q&amp;A Chat</h3>
+            <div id="chatLog"></div>
+            <form id="chatForm" class="row-form">
+                <input id="chatInput" type="text" maxlength="400" placeholder="Send a question or note...">
+                <button type="submit" class="mini-btn">Send</button>
+            </form>
+        </div>
+    </aside>
 </div>
 
 <script>
@@ -64,21 +240,59 @@
     ctx.lineCap = "round";
     const cursorLayer = document.getElementById("cursors");
     const colorPicker = document.getElementById("colorPicker");
+    const noticeEl = document.getElementById("notice");
+    const permBadge = document.getElementById("permBadge");
+    const clearBtn = document.getElementById("clearBtn");
     const cursors = {};
+
     let myName = null;
+    let myRole = null;
+    let admittedUser = "";
     let currentColor = "#000000";
     let isDrawing = false;
     let lastX = null, lastY = null;
-    const strokes = []; // every segment on the board, so we can redraw after an erase
-    const texts = []; // every piece of text on the board
-    let tool = "pen"; // "pen", "eraser" or "text"
-    const ERASE_RADIUS = 20; // must be between 5 and 60 (checked in client.go)
+    const strokes = [];
+    const texts = [];
+    let tool = "pen";
+    const ERASE_RADIUS = 20;
+
+    function canEdit() {
+        return myRole === "TA" || (myName && admittedUser === myName);
+    }
+
+    function syncPermissionsUI() {
+        const editable = canEdit();
+        canvas.classList.toggle("readonly", !editable);
+        ["penBtn", "eraserBtn", "textBtn"].forEach(id => {
+            document.getElementById(id).disabled = !editable;
+        });
+        clearBtn.hidden = myRole !== "TA";
+
+        if (myRole === "TA") {
+            permBadge.textContent = "TA · Full Board Control";
+            permBadge.className = "perm-badge can-edit";
+        } else if (editable) {
+            permBadge.textContent = "Admitted · Can Draw";
+            permBadge.className = "perm-badge can-edit";
+        } else {
+            permBadge.textContent = admittedUser
+                ? `Watching (${admittedUser} on board)`
+                : "View Only · Join Queue";
+            permBadge.className = "perm-badge";
+        }
+    }
+
+    function showNotice(msg) {
+        noticeEl.textContent = msg;
+        clearTimeout(showNotice._t);
+        showNotice._t = setTimeout(() => { noticeEl.textContent = ""; }, 3500);
+    }
 
     const proto = location.protocol === "https:" ? "wss" : "ws";
     const ws = new WebSocket(`${proto}://${location.host}/ws`);
     const statusEl = document.getElementById("status");
     ws.onopen = () => statusEl.textContent = "connected";
-    ws.onclose = () => statusEl.textContent = "disconnected (refresh to reconnect)";
+    ws.onclose = () => statusEl.textContent = "disconnected";
 
     function send(msg) {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
@@ -89,23 +303,35 @@
         switch (data.messageType) {
             case "welcome":
                 myName = data.username;
-                document.getElementById("me").textContent =  `${data.username} · ${data.role}`;
+                myRole = data.role;
+                admittedUser = data.admitted || "";
+                document.getElementById("me").textContent = `${data.username} · ${data.role}`;
+                syncPermissionsUI();
                 break;
             case "init_strokes":
+                strokes.length = 0;
+                texts.length = 0;
                 data.strokes.forEach(s => addStroke(s));
                 (data.texts || []).forEach(t => addText(t));
+                redraw();
                 break;
             case "drawing":
                 addStroke(data);
                 break;
-            case "text": // someone placed text
+            case "text":
                 addText(data);
                 break;
-            case "erase": // someone (maybe someone else) erased part of the board
+            case "erase":
                 eraseNear(data.x, data.y, data.radius);
                 break;
+            case "clear_board":
+                strokes.length = 0;
+                texts.length = 0;
+                redraw();
+                showNotice(`Board cleared by ${data.username}`);
+                break;
             case "cursor":
-                moveCursor(data.username,data.role, data.x, data.y);
+                moveCursor(data.username, data.role, data.x, data.y);
                 break;
             case "user_left":
                 if (cursors[data.username]) {
@@ -116,8 +342,116 @@
             case "active_users_list":
                 updateUserList(data.users);
                 break;
+            case "queue_state":
+                admittedUser = data.admitted || "";
+                renderQueue(data.queue || []);
+                syncPermissionsUI();
+                break;
+            case "chat":
+                appendChat(data);
+                break;
+            case "notice":
+                showNotice(data.text);
+                break;
         }
     };
+
+    function renderQueue(queue) {
+        const qList = document.getElementById("queueList");
+        qList.replaceChildren();
+
+        if (!queue.length && !admittedUser) {
+            const empty = document.createElement("div");
+            empty.style.fontSize = "12px";
+            empty.style.color = "#9ea5b8";
+            empty.textContent = "No students waiting in queue.";
+            qList.appendChild(empty);
+            return;
+        }
+
+        queue.forEach((item, idx) => {
+            const box = document.createElement("div");
+            const isAdmitted = admittedUser === item.username;
+            box.className = isAdmitted ? "queue-item admitted" : "queue-item";
+
+            const header = document.createElement("div");
+            header.textContent = `#${idx + 1} ${item.username}${isAdmitted ? " (Admitted)" : ""}`;
+            header.style.fontWeight = "700";
+
+            const qText = document.createElement("div");
+            qText.className = "queue-q";
+            qText.textContent = item.question;
+
+            box.append(header, qText);
+
+            if (myRole === "TA") {
+                const actions = document.createElement("div");
+                actions.className = "queue-actions";
+
+                const admitBtn = document.createElement("button");
+                admitBtn.type = "button";
+                admitBtn.className = "mini-btn admit";
+                admitBtn.textContent = isAdmitted ? "Active" : "Admit";
+                admitBtn.disabled = isAdmitted;
+                admitBtn.addEventListener("click", () => {
+                    send({ messageType: "admit_student", targetUser: item.username });
+                });
+
+                const doneBtn = document.createElement("button");
+                doneBtn.type = "button";
+                doneBtn.className = "mini-btn done";
+                doneBtn.textContent = "Resolve";
+                doneBtn.addEventListener("click", () => {
+                    send({ messageType: "resolve_student", targetUser: item.username });
+                });
+
+                actions.append(admitBtn, doneBtn);
+                box.appendChild(actions);
+            }
+
+            qList.appendChild(box);
+        });
+    }
+
+    document.getElementById("queueForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = document.getElementById("queueInput");
+        const question = input.value.trim();
+        send({ messageType: "join_queue", question });
+        input.value = "";
+        showNotice("Added to the help queue.");
+    });
+
+    function appendChat(msg) {
+        const log = document.getElementById("chatLog");
+        const entry = document.createElement("div");
+        entry.className = "chat-msg";
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = `${msg.username} (${msg.role}) · ${msg.timestamp}`;
+
+        const body = document.createElement("div");
+        body.className = "body";
+        body.textContent = msg.text;
+
+        entry.append(meta, body);
+        log.appendChild(entry);
+        log.scrollTop = log.scrollHeight;
+    }
+
+    document.getElementById("chatForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = document.getElementById("chatInput");
+        const text = input.value.trim();
+        if (!text) return;
+        send({ messageType: "chat", text });
+        input.value = "";
+    });
+
+    clearBtn.addEventListener("click", () => {
+        if (myRole === "TA") send({ messageType: "clear_board" });
+    });
 
     function toBoard(e) {
         const rect = canvas.getBoundingClientRect();
@@ -135,31 +469,31 @@
         ctx.stroke();
     }
 
-    function addStroke(s) { // remember a segment and draw it
+    function addStroke(s) {
         strokes.push(s);
         drawLine(s.startX, s.startY, s.endX, s.endY, s.color);
     }
 
-    function drawText(t) { // draws text with its top-left corner at (x, y)
+    function drawText(t) {
         ctx.font = `${t.size}px sans-serif`;
         ctx.textBaseline = "top";
         ctx.fillStyle = t.color;
-        ctx.fillText(t.text, t.x, t.y); // canvas text is never parsed as HTML
+        ctx.fillText(t.text, t.x, t.y);
     }
 
-    function addText(t) { // remember a piece of text and draw it
+    function addText(t) {
         texts.push(t);
         drawText(t);
     }
 
-    function textNear(t, x, y, radius) { // same estimate as textNear in hub.go
+    function textNear(t, x, y, radius) {
         const width = [...t.text].length * t.size * 0.6;
         const closestX = Math.max(t.x, Math.min(x, t.x + width));
         const closestY = Math.max(t.y, Math.min(y, t.y + t.size));
         return Math.hypot(x - closestX, y - closestY) <= radius;
     }
 
-    function distanceToSegment(px, py, ax, ay, bx, by) { // same math as distanceToSegment in hub.go
+    function distanceToSegment(px, py, ax, ay, bx, by) {
         const dx = bx - ax, dy = by - ay;
         const lengthSq = dx * dx + dy * dy;
         let t = 0;
@@ -170,7 +504,7 @@
         return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
     }
 
-    function eraseNear(x, y, radius) { // removes segments near (x, y) and redraws the board
+    function eraseNear(x, y, radius) {
         let removed = false;
         for (let i = strokes.length - 1; i >= 0; i--) {
             const s = strokes[i];
@@ -188,17 +522,16 @@
         if (removed) redraw();
     }
 
-    function redraw() { // clear the canvas and draw every remaining segment
+    function redraw() {
         ctx.clearRect(0, 0, BOARD_W, BOARD_H);
         strokes.forEach(s => drawLine(s.startX, s.startY, s.endX, s.endY, s.color));
         texts.forEach(t => drawText(t));
     }
 
-    // ---------- Text tool ----------
     const textInput = document.getElementById("textInput");
-    let textSpot = null; // board coordinates where the text will go
+    let textSpot = null;
 
-    function openTextInput(p) { // show a text box where the user clicked
+    function openTextInput(p) {
         textSpot = p;
         textInput.style.left = (p.x / BOARD_W * 100) + "%";
         textInput.style.top = (p.y / BOARD_H * 100) + "%";
@@ -216,21 +549,25 @@
         if (e.key === "Escape") return closeTextInput();
         if (e.key !== "Enter") return;
         const content = textInput.value.trim();
-        if (content && textSpot) {
+        if (content && textSpot && canEdit()) {
             const t = {
                 x: textSpot.x, y: textSpot.y, text: content, color: currentColor,
                 size: Number(document.getElementById("textSize").value),
             };
-            addText(t); // show it right away
+            addText(t);
             send({ messageType: "text", ...t });
         }
         closeTextInput();
     });
-    textInput.addEventListener("blur", closeTextInput); // clicking away cancels
+    textInput.addEventListener("blur", closeTextInput);
 
     canvas.addEventListener("mousedown", (e) => {
-        if (tool === "text") { // the text tool places a text box instead of drawing
-            e.preventDefault(); // keep focus from jumping back to the canvas
+        if (!canEdit()) {
+            showNotice("Join the help queue and wait for the TA to admit you to draw.");
+            return;
+        }
+        if (tool === "text") {
+            e.preventDefault();
             openTextInput(toBoard(e));
             return;
         }
@@ -256,10 +593,12 @@
             send({ messageType: "cursor", x: p.x, y: p.y });
         }
 
-        if (isDrawing && tool === "eraser") {
-            eraseNear(p.x, p.y, ERASE_RADIUS); // erase locally right away
+        if (!canEdit() || !isDrawing) return;
+
+        if (tool === "eraser") {
+            eraseNear(p.x, p.y, ERASE_RADIUS);
             send({ messageType: "erase", x: p.x, y: p.y, radius: ERASE_RADIUS });
-        } else if (isDrawing) {
+        } else {
             const seg = { startX: lastX, startY: lastY, endX: p.x, endY: p.y, color: currentColor };
             addStroke(seg);
             send({ messageType: "drawing", ...seg });
@@ -273,7 +612,7 @@
         return `hsl(${h}, 70%, 45%)`;
     }
 
-    function moveCursor(user, role,x, y) {
+    function moveCursor(user, role, x, y) {
         if (!cursors[user]) {
             const el = document.createElement("div");
             el.className = "cursor";
@@ -283,7 +622,7 @@
             const label = document.createElement("span");
             label.className = "label";
             label.style.background = colorFor(user);
-            label.textContent =`${user} · ${role}`;
+            label.textContent = `${user} · ${role}`;
             el.append(dot, label);
             cursorLayer.appendChild(el);
             cursors[user] = el;
@@ -298,16 +637,11 @@
 
         users.forEach(u => {
             const li = document.createElement("li");
-
-            const username = u.username;
-            const role = u.role;
-
             li.textContent =
-                username === myName
-                    ? `${username} · ${role} (you)`
-                    : `${username} · ${role}`;
-
-            li.style.color = colorFor(username);
+                u.username === myName
+                    ? `${u.username} · ${u.role} (you)`
+                    : `${u.username} · ${u.role}`;
+            li.style.color = colorFor(u.username);
             list.appendChild(li);
         });
     }
@@ -320,7 +654,7 @@
         s.addEventListener("click", () => setColor(s.dataset.color)));
     colorPicker.addEventListener("input", (e) => currentColor = e.target.value);
 
-    function setTool(newTool) { // switch between pen and eraser
+    function setTool(newTool) {
         tool = newTool;
         document.getElementById("penBtn").classList.toggle("active", tool === "pen");
         document.getElementById("eraserBtn").classList.toggle("active", tool === "eraser");

@@ -20,11 +20,11 @@ const (
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 type Client struct { // one open WebSocket connection (one browser tab)
-    Conn     *websocket.Conn
-    Username string
-    Role     string
-    SocketID string
-    Send     chan []byte // outgoing messages wait here for WritePump
+	Conn     *websocket.Conn
+	Username string
+	Role     string
+	SocketID string
+	Send     chan []byte // outgoing messages wait here for WritePump
 }
 
 func (c *Client) Enqueue(payload []byte) { // queues a message without blocking
@@ -77,6 +77,13 @@ func (c *Client) ReadPump(hub *Hub) { // reads messages from this browser and ac
 			}, c.SocketID)
 
 		case "drawing":
+			if !hub.CanEditBoard(c) {
+				c.SendJSON(NoticeMessage{
+					MessageType: "notice",
+					Text:        "Only the TA or an admitted student can draw on the board.",
+				})
+				continue
+			}
 			if !onBoard(msg.StartX, msg.StartY) || !onBoard(msg.EndX, msg.EndY) ||
 				!colorPattern.MatchString(msg.Color) {
 				continue
@@ -94,6 +101,13 @@ func (c *Client) ReadPump(hub *Hub) { // reads messages from this browser and ac
 			hub.Broadcast(stroke, c.SocketID)
 
 		case "text":
+			if !hub.CanEditBoard(c) {
+				c.SendJSON(NoticeMessage{
+					MessageType: "notice",
+					Text:        "Only the TA or an admitted student can place text on the board.",
+				})
+				continue
+			}
 			content := strings.TrimSpace(msg.Text)
 			length := utf8.RuneCountInString(content)
 			if !onBoard(msg.X, msg.Y) || length == 0 || length > 200 ||
@@ -113,6 +127,9 @@ func (c *Client) ReadPump(hub *Hub) { // reads messages from this browser and ac
 			hub.Broadcast(text, c.SocketID)
 
 		case "erase":
+			if !hub.CanEditBoard(c) {
+				continue
+			}
 			if !onBoard(msg.X, msg.Y) || msg.Radius < 5 || msg.Radius > 60 {
 				continue
 			}
@@ -124,8 +141,57 @@ func (c *Client) ReadPump(hub *Hub) { // reads messages from this browser and ac
 				Y:           msg.Y,
 				Radius:      msg.Radius,
 			}, c.SocketID)
+
+		case "clear_board":
+			if c.Role != "TA" {
+				continue
+			}
+			hub.ClearBoard()
+			hub.Broadcast(ClearBoardMessage{
+				MessageType: "clear_board",
+				Username:    c.Username,
+			}, "")
+
+		case "join_queue":
+			q := strings.TrimSpace(msg.Question)
+			if utf8.RuneCountInString(q) == 0 {
+				q = "Needs help with office hours problem"
+			}
+			if utf8.RuneCountInString(q) > 240 {
+				q = string([]rune(q)[:240])
+			}
+			hub.JoinOrUpdateQueue(c.Username, q)
+
+		case "admit_student":
+			if c.Role != "TA" {
+				continue
+			}
+			target := strings.TrimSpace(msg.TargetUser)
+			if target != "" {
+				hub.AdmitStudent(target)
+			}
+
+		case "resolve_student":
+			if c.Role != "TA" {
+				continue
+			}
+			target := strings.TrimSpace(msg.TargetUser)
+			hub.ResolveStudent(target)
+
+		case "chat":
+			content := strings.TrimSpace(msg.Text)
+			length := utf8.RuneCountInString(content)
+			if length == 0 || length > 400 {
+				continue
+			}
+			hub.Broadcast(ChatMessage{
+				MessageType: "chat",
+				Username:    c.Username,
+				Role:        c.Role,
+				Text:        content,
+				Timestamp:   time.Now().Format("15:04"),
+			}, "")
 		}
-		// Unknown message types are ignored
 	}
 }
 
