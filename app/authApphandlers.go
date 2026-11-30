@@ -182,6 +182,7 @@ func homePageHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
             "Username":  username,
             "Role":      role,
             "RoleLabel": roleLabel,
+			"TApproved": taApproved,
         })
     }
 }

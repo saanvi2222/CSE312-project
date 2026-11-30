@@ -29,6 +29,8 @@ func main() {
 	router.POST("/logout", logoutHandler())
 	router.GET("/public-key", publicKeyHandler("/app/keys/public.pem"))
 	router.POST("/api/role", saveRoleHandler(dbConn, &privKey.PublicKey))
+	router.GET("/api/ta-approval", approvalPageHandler(dbConn))
+    router.POST("/api/ta-approval/confirm", processTAApprovalHandler(dbConn))
 	fmt.Println("Auth server listening on :8081...")
 	router.Run(":8081")
 }

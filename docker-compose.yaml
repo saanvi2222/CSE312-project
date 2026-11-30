@@ -14,6 +14,7 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
+      
   auth:
     build: ./auth
     container_name: cse312-auth
@@ -27,6 +28,8 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
+      RESEND_API_KEY: ${RESEND_API_KEY}
+      TA_APPROVAL_EMAIL: saanvisi@buffalo.edu
     volumes:
       - auth_keys:/app/keys
 

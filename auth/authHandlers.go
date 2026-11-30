@@ -197,36 +197,26 @@ func registerHandler(db *sql.DB) gin.HandlerFunc {
 
 func saveRoleHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// Read the selected role.
 		var req struct {
 			Role string `json:"role"`
 		}
 
 		if err := c.ShouldBindJSON(&req); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Invalid request",
-			})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request"})
 			return
 		}
 
-		// Only allow these two role choices.
 		if req.Role != "student" && req.Role != "ta" {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Invalid role",
-			})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid role"})
 			return
 		}
 
-		// Get the login token from the browser cookie.
 		tokenString, err := c.Cookie("token")
 		if err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Please log in first",
-			})
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Please log in first"})
 			return
 		}
 
-		// Verify the token using the RSA public key.
 		claims := &UserClaims{}
 		token, err := jwt.ParseWithClaims(
 			tokenString,
@@ -240,27 +230,52 @@ func saveRoleHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
 		)
 
 		if err != nil || !token.Valid {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Invalid login token",
-			})
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid login token"})
 			return
 		}
 
-		// Get the user ID from the verified JWT.
 		userID, err := strconv.ParseInt(claims.Subject, 10, 64)
 		if err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Invalid user information",
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid user information"})
+			return
+		}
+
+		// Get the user's current role and approval status.
+		var username string
+		var currentRole string
+		var taApproved bool
+
+		err = db.QueryRow(
+			"SELECT username, role, ta_approved FROM users WHERE id = $1",
+			userID,
+		).Scan(&username, &currentRole, &taApproved)
+
+		if err != nil {
+			fmt.Println("Failed to find user:", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not find user"})
+			return
+		}
+
+		// Do not remove approval from an already approved TA.
+		if req.Role == "ta" && currentRole == "ta" && taApproved {
+			c.JSON(http.StatusOK, gin.H{
+				"message": "TA role is already approved",
+				"role":    "ta",
+				"pending": false,
 			})
 			return
 		}
 
-		// Save the selected role.
-		// TA users still need professor approval.
+		// Check whether this is a new TA request.
+		newTARequest := req.Role == "ta" && currentRole != "ta"
+
 		_, err = db.Exec(
 			`UPDATE users
 			 SET role = $1,
-			     ta_approved = FALSE,
+			     ta_approved = CASE
+			         WHEN $1 = 'ta' THEN ta_approved
+			         ELSE FALSE
+			     END,
 			     role_selected = TRUE
 			 WHERE id = $2`,
 			req.Role,
@@ -269,19 +284,39 @@ func saveRoleHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
 
 		if err != nil {
 			fmt.Println("Failed to save role:", err)
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "Could not save role",
-			})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not save role"})
 			return
 		}
+		// Generate a secure approval token and email it to the administrator.
+		if newTARequest {
+			approvalToken, err := createTAApprovalToken(db, userID)
+			if err != nil {
+				fmt.Println("Failed to create TA approval token:", err)
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"error": "TA request saved, but approval link could not be created",
+				})
+				return
+			}
 
+			if err := sendTARequestEmail(username, approvalToken); err != nil {
+				fmt.Println("Failed to send TA request email:", err)
+				c.JSON(http.StatusOK, gin.H{
+					"message": "TA request saved, but email notification failed",
+					"role":    "ta",
+					"pending": true,
+				})
+				return
+			}
+		}
+		
 		c.JSON(http.StatusOK, gin.H{
 			"message": "Role saved successfully",
 			"role":    req.Role,
-			"pending": req.Role == "ta",
+			"pending": req.Role == "ta" && !taApproved,
 		})
 	}
 }
+
 
 
 func hasSpecialChar(s string) bool {

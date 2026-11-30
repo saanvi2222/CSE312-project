@@ -85,6 +85,28 @@ func ensureUsersTable(db *sql.DB) {
 	}
 
 	log.Println("Ensured users table exists with role and approval columns")
+
+		// Store secure, one-time TA approval requests.
+	approvalRequestsQuery := `
+	CREATE TABLE IF NOT EXISTS ta_approval_requests (
+		id SERIAL PRIMARY KEY,
+		user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+		token_hash TEXT NOT NULL UNIQUE,
+		expires_at TIMESTAMPTZ NOT NULL,
+		used_at TIMESTAMPTZ,
+		decision TEXT CHECK (decision IN ('approved', 'rejected')),
+		created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+	);
+	`
+
+	if _, err := db.Exec(approvalRequestsQuery); err != nil {
+		log.Fatalf("Failed to create TA approval requests table: %v", err)
+	}
+
+
+
 }
+
+
 
 
