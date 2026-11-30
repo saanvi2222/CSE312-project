@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,215 +7,583 @@
     <title>Workspace — Home</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        html {
-            scroll-behavior: smooth;
-        }
+
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
-            background: #FAF9FF;
-            color: #14151F;
-            min-height: 100vh;
-            overflow-x: hidden;
-        }
-
-        /* Dark top band */
-        .top-band {
-            position: relative;
-            background: #14151F;
+            background: #1e1e3f;
             color: #FFFFFF;
-            padding-bottom: 68px;
-            border-bottom: 2px solid #14151F;
-            overflow: hidden;
-            isolation: isolate;
-        }
-        .top-glow {
-            position: absolute;
-            top: 40px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: min(820px, 95vw);
-            height: 280px;
-            filter: blur(64px);
-            pointer-events: none;
-            z-index: -1;
-            opacity: 0.7;
-        }
-        .glow-mint {
-            position: absolute;
-            left: 10%;
-            top: 10px;
-            width: 340px;
-            height: 200px;
-            border-radius: 999px;
-            background: rgba(46, 229, 197, 0.34);
-        }
-        .glow-violet {
-            position: absolute;
-            right: 10%;
-            top: 30px;
-            width: 360px;
-            height: 210px;
-            border-radius: 999px;
-            background: rgba(139, 92, 246, 0.35);
+            min-height: 100vh;
+            display: flex;
         }
 
-        .navbar {
-            max-width: 1280px;
-            margin: 0 auto;
+        /* SIDEBAR */
+        .sidebar {
+            width: 260px;
+            min-height: 100vh;
+            background: #181830;
+            border-right: 1px solid rgba(255,255,255,0.07);
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 48px;
-            padding: 24px 48px;
+            flex-direction: column;
+            padding: 24px 18px;
+            flex-shrink: 0;
         }
-        .logo {
+
+        .sidebar-logo {
             display: flex;
             align-items: center;
-            gap: 10px;
-            font-weight: 800;
-            font-size: 15px;
-            letter-spacing: -0.03em;
+            gap: 12px;
+            font-weight: 700;
+            font-size: 15.5px;
+            letter-spacing: -0.02em;
             color: #FFFFFF;
             text-decoration: none;
+            margin-bottom: 36px;
+            padding: 0 6px;
         }
+
         .logo-badge {
-            width: 28px;
-            height: 28px;
+            width: 34px;
+            height: 34px;
             border-radius: 9px;
             background: #2EE5C5;
             color: #14151F;
             display: grid;
             place-items: center;
-            font-size: 13px;
-            font-weight: 800;
-        }
-        .nav-actions {
-            display: flex;
-            align-items: center;
-            gap: 24px;
-            flex-wrap: wrap;
-        }
-        .nav-link {
-            font-size: 13.5px;
-            font-weight: 600;
-            color: #C7CCD9;
-            text-decoration: none;
-            transition: color 0.14s ease;
-        }
-        .nav-link:hover {
-            color: #FFFFFF;
-        }
-        .nav-link-accent {
-            color: #2EE5C5;
-            font-weight: 700;
-        }
-        .nav-link-accent:hover {
-            color: #7BF1DC;
-            text-decoration: underline;
-            text-underline-offset: 4px;
-        }
-        .user-chip {
-            font-size: 13.5px;
-            font-weight: 600;
-            color: #E0DCFF;
-            max-width: 260px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-        .logout-link {
-            background: none;
-            border: none;
-            padding: 0;
-            font-family: inherit;
-            font-size: 13.5px;
-            font-weight: 700;
-            color: #2EE5C5;
-            cursor: pointer;
-            transition: color 0.14s ease;
-        }
-        .logout-link:hover {
-            color: #7BF1DC;
-            text-decoration: underline;
-            text-underline-offset: 4px;
-        }
-              /* Profile menu */
-        .profile-menu {
-            position: relative;
+            font-size: 17px;
+            flex-shrink: 0;
         }
 
-        .profile-button {
-            width: 38px;
-            height: 38px;
+        .sidebar-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex: 1;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 14px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #A0A5B8;
+            text-decoration: none;
+            transition: all 0.15s ease;
+        }
+
+        .nav-item:hover {
+            background: rgba(255,255,255,0.06);
+            color: #FFFFFF;
+        }
+
+        .nav-item.active {
+            background: rgba(46, 229, 197, 0.12);
+            color: #2EE5C5;
+        }
+
+        .nav-item span.icon {
+            font-size: 16px;
+            width: 20px;
+            text-align: center;
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255,255,255,0.07);
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 8px;
+            border-radius: 10px;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
             border-radius: 50%;
             border: 2px solid #2EE5C5;
-            background: rgba(46, 229, 197, 0.12);
+            background: rgba(46, 229, 197, 0.15);
             color: #2EE5C5;
             display: grid;
             place-items: center;
-            font-size: 18px;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+
+        .user-meta { overflow: hidden; }
+
+        .user-name {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #FFFFFF;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .user-role {
+            font-size: 12px;
+            color: #A0A5B8;
+        }
+
+        .logout-link {
+            display: block;
+            margin-top: 10px;
+            padding: 9px 14px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #A0A5B8;
+            background: none;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: left;
+            width: 100%;
+            font-family: inherit;
+            transition: all 0.15s;
+        }
+
+        .logout-link:hover {
+            background: rgba(255,255,255,0.06);
+            color: #2EE5C5;
+        }
+
+        /* MAIN CONTENT */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 36px 12px;
+        }
+
+        .page-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #A0A5B8;
+        }
+
+        /* TWO-COLUMN CONTENT */
+        .content {
+            padding: 12px 36px 48px;
+            max-width: 1250px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 300px;
+            gap: 36px;
+            align-items: start;
+        }
+
+        .content-left {
+            min-width: 0;
+        }
+
+        .hero h1 {
+            font-size: clamp(28px, 3.8vw, 36px);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            margin-bottom: 8px;
+        }
+
+        .hero > p {
+            font-size: 15.5px;
+            color: #A0A5B8;
+            margin-bottom: 28px;
+        }
+
+        .about-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-bottom: 36px;
+        }
+
+        .about-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .about-arrow {
+            color: #2EE5C5;
+            font-size: 14px;
+            font-weight: 700;
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+
+        .about-item h3 {
+            font-size: 14.5px;
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+
+        .about-item p {
+            font-size: 13.5px;
+            color: #A0A5B8;
+            line-height: 1.45;
+        }
+
+        /* SHARED BOARD CARD */
+        .feature-card {
+            background: #FFFFFF;
+            border-radius: 16px;
+            padding: 26px 28px;
+            color: #14151F;
+            box-shadow: 0 8px 28px rgba(0,0,0,0.18);
+            max-width: 480px;
+        }
+
+        .feature-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+
+        .feature-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            background: #2EE5C5;
+            color: #14151F;
+            display: grid;
+            place-items: center;
+            font-size: 17px;
+            font-weight: 800;
+        }
+
+        .pill-tag {
+            background: #F3F4F6;
+            color: #374151;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            letter-spacing: 0.03em;
+        }
+
+        .feature-card h3 {
+            font-size: 17px;
+            font-weight: 800;
+            margin-bottom: 8px;
+            letter-spacing: -0.02em;
+        }
+
+        .feature-card p {
+            font-size: 14px;
+            line-height: 1.55;
+            color: #6B7280;
+            margin-bottom: 20px;
+        }
+
+        .board-button {
+            display: inline-block;
+            padding: 11px 18px;
+            background: #2EE5C5;
+            color: #14151F;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .board-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 14px rgba(46, 229, 197, 0.35);
+        }
+
+        /* YELLOW TO-DO NOTE */
+        .todo-note {
+            background: #FFE88A;
+            color: #29251A;
+            padding: 24px 22px;
+            border-radius: 5px 5px 14px 5px;
+            box-shadow: 4px 7px 18px rgba(0,0,0,0.22);
+            transform: rotate(1deg);
+            position: relative;
+            margin-top: 12px;
+        }
+
+        .todo-note::before {
+            content: "";
+            position: absolute;
+            top: -9px;
+            left: 50%;
+            transform: translateX(-50%) rotate(-2deg);
+            width: 82px;
+            height: 20px;
+            background: rgba(255,255,255,0.48);
+        }
+
+        .todo-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 14px;
+            border-bottom: 2px dashed rgba(41,37,26,0.25);
+            margin-bottom: 16px;
+        }
+
+        .todo-title {
+            font-size: 19px;
+            font-weight: 800;
+            letter-spacing: -0.04em;
+        }
+
+        .todo-date {
+            font-size: 11px;
+            font-weight: 700;
+            color: #77672E;
+            background: rgba(255,255,255,0.4);
+            padding: 5px 9px;
+            border-radius: 20px;
+        }
+
+        /* ADD TASK INPUT AND BUTTON */
+        .todo-add {
+            display: flex;
+            gap: 7px;
+            margin-bottom: 18px;
+        }
+
+        .todo-add input {
+            min-width: 0;
+            flex: 1;
+            padding: 9px 10px;
+            border: 1px solid rgba(41,37,26,0.2);
+            border-radius: 7px;
+            background: rgba(255,255,255,0.55);
+            color: #29251A;
+            font-family: inherit;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .todo-add input:focus {
+            border-color: #267E70;
+            background: #FFFFFF;
+        }
+
+        .todo-add button {
+            padding: 9px 10px;
+            border: none;
+            border-radius: 7px;
+            background: #267E70;
+            color: #FFFFFF;
+            font-family: inherit;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.15s;
+        }
+
+        .todo-add button:hover {
+            background: #1D6258;
+        }
+
+        .todo-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 13px;
+        }
+
+        .todo-list li {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .todo-list li label {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            flex: 1;
+            min-width: 0;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.45;
             cursor: pointer;
         }
 
-        .profile-button:hover {
-            background: rgba(46, 229, 197, 0.25);
+        .todo-list input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            margin-top: 1px;
+            accent-color: #267E70;
+            flex-shrink: 0;
+            cursor: pointer;
         }
 
+        .todo-list input:checked + span {
+            text-decoration: line-through;
+            color: #8A7D4D;
+        }
+
+        .delete-todo {
+            border: none;
+            background: transparent;
+            color: #8A583D;
+            font-size: 17px;
+            font-weight: 700;
+            cursor: pointer;
+            line-height: 1;
+            padding: 0 3px;
+            flex-shrink: 0;
+        }
+
+        .delete-todo:hover {
+            color: #B3261E;
+        }
+
+        .todo-empty {
+            font-size: 12px;
+            color: #77672E;
+            text-align: center;
+            padding: 8px 0;
+        }
+
+        .todo-footer {
+            border-top: 2px dashed rgba(41,37,26,0.25);
+            margin-top: 20px;
+            padding-top: 14px;
+            font-size: 12px;
+            font-weight: 800;
+            color: #77672E;
+            text-align: right;
+        }
+
+        /* SECONDARY BUTTONS */
+        .secondary-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+
+        .secondary-btn {
+            display: inline-flex;
+            align-items: center;
+            padding: 9px 14px;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            background: #F3F4F6;
+            color: #14151F;
+            transition: background 0.15s;
+        }
+
+        .secondary-btn:hover { background: #E5E7EB; }
+
+        /* GUEST MODE */
+        .status-tag {
+            display: inline-block;
+            background: rgba(46, 229, 197, 0.12);
+            border: 1px solid rgba(46, 229, 197, 0.35);
+            color: #2EE5C5;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 5px 12px;
+            border-radius: 999px;
+            margin-bottom: 16px;
+        }
+
+        .hero-cta-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        .btn-pill {
+            padding: 11px 20px;
+            border-radius: 999px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 700;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            transition: transform 0.12s;
+        }
+
+        .btn-pill:hover { transform: translateY(-1px); }
+
+        .btn-mint {
+            background: #2EE5C5;
+            color: #14151F;
+        }
+
+        .btn-dark-ghost {
+            background: rgba(255,255,255,0.08);
+            color: #FFFFFF;
+            border: 1.5px solid rgba(255,255,255,0.18);
+        }
+
+        /* PROFILE DROPDOWN */
         .profile-dropdown {
             position: absolute;
-            top: 48px;
-            right: 0;
-            width: 230px;
-            padding: 18px;
+            bottom: 70px;
+            left: 18px;
+            width: 224px;
+            padding: 16px;
             background: #FFFFFF;
             color: #14151F;
-            border: 2px solid #14151F;
-            border-radius: 14px;
-            box-shadow: 0 5px 0 #14151F;
-            z-index: 10;
+            border-radius: 12px;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.3);
+            z-index: 40;
         }
 
-        .profile-dropdown[hidden] {
-            display: none;
-        }
+        .profile-dropdown[hidden] { display: none; }
 
-        .profile-dropdown h3 {
-            font-size: 15px;
-            margin-bottom: 6px;
-        }
-
-        .profile-dropdown p {
-            font-size: 13px;
-            color: #525866;
-        }
         .role-section {
-            margin-top: 16px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #E5E7EB;
         }
 
         .role-section label {
             display: block;
             font-size: 12px;
             font-weight: 700;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
         }
 
         .role-section select {
             width: 100%;
-            padding: 9px;
-            border: 1.5px solid #14151F;
+            padding: 8px;
+            border: 1.5px solid #D1D5DB;
             border-radius: 8px;
             font-family: inherit;
             font-size: 13px;
-            background: #FAF9FF;
         }
 
         .role-section button {
             width: 100%;
-            margin-top: 10px;
+            margin-top: 8px;
             padding: 9px;
-            border: 2px solid #14151F;
+            border: none;
             border-radius: 8px;
             background: #2EE5C5;
             color: #14151F;
@@ -222,377 +591,236 @@
             font-weight: 700;
             cursor: pointer;
         }
-                
 
-
-
-
-        .btn-pill {
-            padding: 11px 22px;
-            border-radius: 999px;
-            font-family: inherit;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-            border: 2px solid #14151F;
-            transition: transform 0.12s, box-shadow 0.12s, background 0.12s;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .btn-pill:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 4px 0 #2EE5C5;
-        }
-        .btn-mint {
-            background: #2EE5C5;
-            color: #14151F;
-            border-color: #2EE5C5;
-        }
-        .btn-dark-ghost {
-            background: rgba(255, 255, 255, 0.06);
-            color: #FFFFFF;
-            border-color: rgba(255, 255, 255, 0.28);
-        }
-        .btn-dark-ghost:hover {
-            box-shadow: 0 4px 0 rgba(255, 255, 255, 0.25);
-        }
-
-        .hero {
-            text-align: center;
-            padding: 36px 24px 12px;
-            max-width: 760px;
-            margin: 0 auto;
-        }
-        .status-tag {
-            display: inline-block;
-            background: rgba(46, 229, 197, 0.14);
-            border: 1.5px solid rgba(46, 229, 197, 0.45);
-            color: #2EE5C5;
+        #roleStatus {
+            margin-top: 8px;
             font-size: 12px;
-            font-weight: 800;
-            padding: 6px 14px;
-            border-radius: 999px;
-            margin-bottom: 18px;
-        }
-        .hero h1 {
-            font-size: clamp(36px, 5.2vw, 58px);
-            font-weight: 800;
-            line-height: 1.06;
-            letter-spacing: -0.035em;
-            margin-bottom: 16px;
-            color: #FFFFFF;
-        }
-        .hero p {
-            font-size: 17px;
-            line-height: 1.6;
-            color: #C7CCD9;
-            margin-bottom: 28px;
-        }
-        .hero-cta-row {
-            display: flex;
-            justify-content: center;
-            gap: 12px;
-            flex-wrap: wrap;
+            color: #6B7280;
+            min-height: 16px;
         }
 
-        /* Below-the-fold light studio canvas */
-        .studio-body {
-            background:
-                    radial-gradient(circle at 1px 1px, rgba(20, 21, 31, 0.06) 1px, transparent 0);
-            background-size: 24px 24px;
-            padding: 44px 24px 68px;
-        }
-        .section-wrap {
-            max-width: 960px;
-            margin: 0 auto;
-        }
-        .section-heading {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 18px;
-            flex-wrap: wrap;
-        }
-        .section-heading h2 {
-            font-size: 22px;
-            font-weight: 800;
-            letter-spacing: -0.025em;
-        }
-        .section-heading span {
-            font-size: 13px;
-            font-weight: 700;
-            color: #525866;
-        }
-
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 18px;
-            margin-bottom: 44px;
-        }
-        .board-link { display: inline-block; margin-top: 14px; font-weight: 700; color: #0f766e; text-decoration: none; }
-        .board-link:hover { text-decoration: underline; }
-
-        .feature-card {
-            background: #FFFFFF;
-            border: 2px solid #14151F;
-            border-radius: 22px;
-            padding: 22px;
-            box-shadow: 0 5px 0 #14151F;
-            transition: transform 0.14s ease, box-shadow 0.14s ease;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .feature-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 0 #14151F;
-        }
-        .feature-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-        }
-        .feature-icon {
-            width: 34px;
-            height: 34px;
-            border-radius: 11px;
-            border: 1.5px solid #14151F;
-            display: grid;
-            place-items: center;
-            font-size: 15px;
-            font-weight: 800;
-            background: #2EE5C5;
-            color: #14151F;
-        }
-        .feature-card:nth-child(2) .feature-icon {
-            background: #DDD6FE;
-        }
-        .feature-card:nth-child(3) .feature-icon {
-            background: #A7F3D0;
-        }
-        .pill-tag {
-            background: #F4F3FF;
-            color: #14151F;
-            font-size: 11px;
-            font-weight: 800;
-            padding: 4px 10px;
-            border-radius: 999px;
-            border: 1.5px solid #14151F;
-            letter-spacing: 0.02em;
-        }
-        .feature-card h3 {
-            font-size: 17px;
-            font-weight: 800;
-            letter-spacing: -0.02em;
-        }
-        .feature-card p {
-            font-size: 14px;
-            line-height: 1.55;
-            color: #525866;
-        }
-
-        /* Extra scrollable band */
-        .workflow-panel {
-            background: #FFFFFF;
-            border: 2px solid #14151F;
-            border-radius: 24px;
-            padding: 26px;
-            box-shadow: 0 6px 0 #14151F;
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 20px;
-        }
-        .step-box {
-            padding: 14px;
-            border-radius: 16px;
-            background: #FAF9FF;
-            border: 1.5px solid #E5E2F5;
-        }
-        .step-num {
-            display: inline-block;
-            font-size: 12px;
-            font-weight: 800;
-            color: #37306B;
-            background: #EDE9FE;
-            padding: 3px 10px;
-            border-radius: 999px;
-            margin-bottom: 8px;
-        }
-        .step-box h4 {
-            font-size: 15px;
-            font-weight: 800;
-            margin-bottom: 6px;
-        }
-        .step-box p {
-            font-size: 13.5px;
-            line-height: 1.5;
-            color: #525866;
-        }
-
-        @media (max-width: 820px) {
-            .features-grid,
-            .workflow-panel {
-                grid-template-columns: 1fr;
-            }
-        }
-        @media (max-width: 760px) {
-            .navbar {
-                padding: 20px 24px;
-                gap: 16px;
-            }
-            .nav-actions {
-                gap: 16px;
-            }
-        }
         .role-badge {
             display: inline-block;
-            margin-left: 8px;
-            padding: 4px 9px;
-            border-radius: 12px;
-            background-color: #e8f0fe;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: #e8f0fe;
             color: #2457a7;
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 600;
-            vertical-align: middle;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 1050px) {
+            .content {
+                grid-template-columns: minmax(0, 1fr) 270px;
+                gap: 24px;
+                padding-left: 24px;
+                padding-right: 24px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .sidebar {
+                width: 72px;
+                padding: 20px 12px;
+            }
+
+            .sidebar-logo span:last-child,
+            .nav-item span:not(.icon),
+            .user-meta,
+            .logout-link {
+                display: none;
+            }
+
+            .sidebar-logo {
+                justify-content: center;
+                margin-bottom: 28px;
+            }
+
+            .nav-item {
+                justify-content: center;
+                padding: 12px;
+            }
+
+            .user-info { justify-content: center; }
+
+            .content {
+                grid-template-columns: 1fr;
+                padding: 12px 20px 40px;
+                gap: 28px;
+            }
+
+            .todo-note {
+                max-width: 420px;
+                width: 100%;
+                margin: 0 auto;
+            }
         }
     </style>
 </head>
+
 <body>
-<div class="top-band">
-    <div class="top-glow" aria-hidden="true">
-        <div class="glow-mint"></div>
-        <div class="glow-violet"></div>
-    </div>
 
-    <header class="navbar">
-        <a href="/" class="logo">
-            <span class="logo-badge">✦</span>
-            <span>Welcome to Office Hours Studio</span>
+<!-- SIDEBAR -->
+<aside class="sidebar">
+    <a href="/" class="sidebar-logo">
+        <span class="logo-badge">💻</span>
+        <span>Online Office Hours</span>
+    </a>
+
+    <nav class="sidebar-nav">
+        <a href="/" class="nav-item active">
+            <span class="icon">🏠</span>
+            <span>Home</span>
         </a>
+        <a href="/board" class="nav-item">
+            <span class="icon">▦</span>
+            <span>Shared Board</span>
+        </a>
+        <!-- Future items -->
+        <a href="#" class="nav-item">
+            <span class="icon">➕</span>
+            <span>Create Board</span>
+        </a>
+        <a href="#" class="nav-item">
+            <span class="icon">👥</span>
+            <span>Join TA Board</span>
+        </a>
+    </nav>
 
-        <div class="nav-actions">
-         {{ if .LoggedIn }}
-        <div class="profile-menu">
-            <button
-                id="profileBtn"
-                class="profile-button"
-                type="button"
-                aria-label="Open profile menu"
-                aria-expanded="false"
-            >
-                👤
-            </button>
-            <div id="profileDropdown" class="profile-dropdown" hidden>
-                <h3>
-                    {{ .Username }}
-                    <span class="role-badge">{{ .RoleLabel }}</span>
-                </h3>
-                <p>Your profile</p>
-            
-                <div class="role-section">
-                    <label for="userRole">Choose your role</label>
-
-                    <select id="userRole">
-                        <option value="">Select a role</option>
-                        <option value="student">Student</option>
-                        <option value="ta">Teaching Assistant</option>
-                    </select>
-
-                    <button id="saveRoleBtn" type="button">
-                        Save Role
-                    </button>
-
-                    <p id="roleStatus"></p>
-                </div>
+    <div class="sidebar-footer">
+        {{ if .LoggedIn }}
+        <div class="user-info">
+            <div class="user-avatar">👤</div>
+            <div class="user-meta">
+                <div class="user-name">{{ .Username }}</div>
+                <div class="user-role">{{ .RoleLabel }}</div>
             </div>
-                    
         </div>
 
         <button id="logoutBtn" class="logout-link" type="button">Log Out</button>
-        {{ else }}
-                    <a href="/login" class="nav-link">Sign In</a>
-            <a href="/register" class="nav-link nav-link-accent">Create Account</a>
-            {{ end }}
-        </div>
-    </header>
 
-    <section class="hero">
-        {{ if .LoggedIn }}
-        <h1>Let's get to work, {{ .Username }}</h1>
-        <p>All available office hours</p>
-        {{ else }}
-        <div class="status-tag">Guest Mode</div>
-        <h1>Where questions turn into solutions</h1>
-        <p>Sign in or create an account to see Live Office Hours</p>
-        <div class="hero-cta-row">
-            <a href="/login" class="btn-pill btn-mint">Sign In</a>
-            <a href="/register" class="btn-pill btn-dark-ghost">Create Account</a>
+        <div id="profileDropdown" class="profile-dropdown" hidden>
+            <h3 style="font-size:14px; margin-bottom:4px;">
+                {{ .Username }}
+                <span class="role-badge">{{ .RoleLabel }}</span>
+            </h3>
+            <p style="font-size:12.5px; color:#6B7280;">Your profile</p>
+
+            <div class="role-section">
+                <label for="userRole">Choose your role</label>
+                <select id="userRole">
+                    <option value="">Select a role</option>
+                    <option value="student">Student</option>
+                    <option value="ta">Teaching Assistant</option>
+                </select>
+                <button id="saveRoleBtn" type="button">Save Role</button>
+                <p id="roleStatus"></p>
+            </div>
         </div>
+        {{ else }}
+        <a href="/login" class="nav-item" style="margin-top:8px;">
+            <span class="icon">→</span>
+            <span>Sign In</span>
+        </a>
         {{ end }}
-    </section>
-</div>
+    </div>
+</aside>
 
-<main class="studio-body">
-    <div class="section-wrap">
-        <div class="section-heading">
-            <h2>Inside the Studio</h2>
-            <span>Scroll to explore how sessions work</span>
-        </div>
+<!-- MAIN CONTENT -->
+<div class="main">
+    <div class="topbar">
+        <div class="page-title">Home</div>
+    </div>
 
-        <section class="features-grid" aria-label="Application features">
+    <div class="content">
+
+        <!-- LEFT COLUMN -->
+        <div class="content-left">
+            <section class="hero">
+                {{ if .LoggedIn }}
+                <h1>Online Office Hours</h1>
+                <p>All available office hours</p>
+
+                <div class="about-list">
+                    <div class="about-item">
+                        <span class="about-arrow">↗</span>
+                        <div>
+                            <h3>Connect with TAs</h3>
+                            <p>Get help and guidance from teaching assistants.</p>
+                        </div>
+                    </div>
+
+                    <div class="about-item">
+                        <span class="about-arrow">↗</span>
+                        <div>
+                            <h3>Solve problems together</h3>
+                            <p>Work through challenging questions collaboratively.</p>
+                        </div>
+                    </div>
+
+                    <div class="about-item">
+                        <span class="about-arrow">↗</span>
+                        <div>
+                            <h3>Share your ideas</h3>
+                            <p>Use a shared board to explain your thinking.</p>
+                        </div>
+                    </div>
+                </div>
+                {{ else }}
+                <div class="status-tag">Guest Mode</div>
+                <h1>get help!</h1>
+                <p>Sign in or create an account to see Live Office Hours</p>
+
+                <div class="hero-cta-row">
+                    <a href="/login" class="btn-pill btn-mint">Sign In</a>
+                    <a href="/register" class="btn-pill btn-dark-ghost">Create Account</a>
+                </div>
+                {{ end }}
+            </section>
+
             <article class="feature-card">
                 <div class="feature-top">
                     <div class="feature-icon">▦</div>
                     <span class="pill-tag">LIVE BOARD</span>
                 </div>
-                <h3>Shared Problem Board</h3>
-                <p>See active office hours sessions, queued topics, and what peers are tackling in real time.</p>
-                <a class="board-link" href="/board">Open the live board →</a>
-            </article>
 
-            <article class="feature-card">
-                <div class="feature-top">
-                    <div class="feature-icon">📍</div>
-                    <span class="pill-tag">HELP PINS</span>
-                </div>
-                <h3>Drop Pins Where You're Stuck</h3>
-                <p>Pin the exact spot where you hit a bug or concept roadblock so TAs can jump straight in.</p>
-            </article>
+                <h3>Join Shared Board</h3>
+                <p>
+                    See active office hours sessions, queued topics,
+                    and what peers are tackling in real time.
+                </p>
 
-            <article class="feature-card">
-                <div class="feature-top">
-                    <div class="feature-icon">✎</div>
-                    <span class="pill-tag">LIVE INK</span>
-                </div>
-                <h3>Real-Time TA Walkthroughs</h3>
-                <p>Follow clear step-by-step annotations, diagrams, and explanations without losing the thread.</p>
+                <a class="board-button" href="/board">
+                    Connect with a TA →
+                </a>
             </article>
-        </section>
+        </div>
 
-        <section class="workflow-panel" aria-label="How sessions flow">
-            <div class="step-box">
-                <span class="step-num">01 · JOIN</span>
-                <h4>Pick an Open Session</h4>
-                <p>Jump into an active studio room once signed in and check what topics are currently live.</p>
+        <!-- RIGHT COLUMN: TO-DO LIST -->
+        <aside class="todo-note">
+            <div class="todo-header">
+                <span class="todo-title">To-Do List</span>
+                <span class="todo-date">Today</span>
             </div>
-            <div class="step-box">
-                <span class="step-num">02 · PIN</span>
-                <h4>Mark Your Blocker</h4>
-                <p>Drop a help pin with a quick note so staff see your exact question before your turn starts.</p>
+
+            <div class="todo-add">
+                <input
+                    type="text"
+                    id="newTodoInput"
+                    placeholder="Write a new task..."
+                    maxlength="100"
+                >
+                <button type="button" id="addTodoButton">+ Add task</button>
             </div>
-            <div class="step-box">
-                <span class="step-num">03 · SOLVE</span>
-                <h4>Walk Through Together</h4>
-                <p>Watch live ink and problem-board updates in sync as you debug and move forward.</p>
-            </div>
-        </section>
+
+            <ul class="todo-list" id="todoList"></ul>
+
+            
+        </aside>
+
     </div>
-</main>
+</div>
 
 <script>
     async function handleLogout() {
@@ -608,28 +836,8 @@
 
     const logoutBtn = document.getElementById('logoutBtn');
     if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
-    // Profile dropdown
 
-
-    const profileBtn = document.getElementById('profileBtn');
-    const profileDropdown = document.getElementById('profileDropdown');
-
-    // Automatically open profile menu if the user needs to choose a role
-    const urlParams = new URLSearchParams(window.location.search);
-
-    if (
-        urlParams.get('chooseRole') === 'true' &&
-        profileBtn &&
-        profileDropdown
-    ) {
-        profileDropdown.hidden = false;
-        profileBtn.setAttribute('aria-expanded', 'true');
-
-        // Remove the URL parameter
-        window.history.replaceState({}, document.title, '/');
-    }
-
-    // Save the selected role
+    // Role saving logic
     const saveRoleBtn = document.getElementById('saveRoleBtn');
     const userRole = document.getElementById('userRole');
     const roleStatus = document.getElementById('roleStatus');
@@ -649,62 +857,133 @@
             try {
                 const res = await fetch('/api/role', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
+                    headers: { 'Content-Type': 'application/json' },
                     credentials: 'same-origin',
-                    body: JSON.stringify({ role: role })
+                    body: JSON.stringify({ role })
                 });
 
                 const data = await res.json().catch(() => ({}));
 
                 if (!res.ok) {
-                    roleStatus.textContent =
-                        data.error || 'Could not save your role.';
+                    roleStatus.textContent = data.error || 'Could not save your role.';
                     return;
                 }
 
-                if (data.pending) {
-                    roleStatus.textContent =
-                        'TA request submitted! Waiting for professor approval.';
-                } else {
-                    roleStatus.textContent =
-                        'Student role saved successfully!';
-                }
-
+                roleStatus.textContent = data.pending
+                    ? 'TA request submitted! Waiting for professor approval.'
+                    : 'Student role saved successfully!';
             } catch (err) {
-                roleStatus.textContent =
-                    'Could not reach the server. Please try again.';
+                roleStatus.textContent = 'Could not reach the server. Please try again.';
             } finally {
                 saveRoleBtn.disabled = false;
             }
         });
     }
 
-    // Open and close profile dropdown
-    if (profileBtn && profileDropdown) {
-        profileBtn.addEventListener('click', () => {
-            profileDropdown.hidden = !profileDropdown.hidden;
+    // TO-DO LIST LOGIC
+    const todoInput = document.getElementById('newTodoInput');
+    const addTodoButton = document.getElementById('addTodoButton');
+    const todoList = document.getElementById('todoList');
 
-            profileBtn.setAttribute(
-                'aria-expanded',
-                String(!profileDropdown.hidden)
-            );
-        });
+    let todos = [];
 
-        // Close dropdown when clicking outside
-        document.addEventListener('click', (event) => {
-            if (
-                !profileBtn.contains(event.target) &&
-                !profileDropdown.contains(event.target)
-            ) {
-                profileDropdown.hidden = true;
-                profileBtn.setAttribute('aria-expanded', 'false');
-            }
+    // Load saved tasks from the browser
+    try {
+        todos = JSON.parse(localStorage.getItem('officeHoursTodos')) || [];
+        if (!Array.isArray(todos)) todos = [];
+    } catch (err) {
+        todos = [];
+    }
+
+    // Save tasks to the browser
+    function saveTodos() {
+        localStorage.setItem('officeHoursTodos', JSON.stringify(todos));
+    }
+
+    // Display all tasks
+    function renderTodos() {
+        todoList.innerHTML = '';
+
+        if (todos.length === 0) {
+            const emptyMessage = document.createElement('li');
+            emptyMessage.className = 'todo-empty';
+            emptyMessage.textContent = 'No tasks yet. Add one above!';
+            todoList.appendChild(emptyMessage);
+            return;
+        }
+
+        todos.forEach((todo, index) => {
+            const item = document.createElement('li');
+
+            const label = document.createElement('label');
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = todo.completed;
+
+            checkbox.addEventListener('change', () => {
+                todos[index].completed = checkbox.checked;
+                saveTodos();
+                renderTodos();
+            });
+
+            const taskText = document.createElement('span');
+            taskText.textContent = todo.text;
+
+            label.appendChild(checkbox);
+            label.appendChild(taskText);
+
+            const deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.className = 'delete-todo';
+            deleteButton.textContent = '×';
+            deleteButton.setAttribute('aria-label', 'Remove task');
+
+            deleteButton.addEventListener('click', () => {
+                todos.splice(index, 1);
+                saveTodos();
+                renderTodos();
+            });
+
+            item.appendChild(label);
+            item.appendChild(deleteButton);
+            todoList.appendChild(item);
         });
     }
 
-    
+    // Add a new task
+    function addTodo() {
+        const taskText = todoInput.value.trim();
+
+        if (taskText === '') {
+            todoInput.focus();
+            return;
+        }
+
+        todos.push({
+            text: taskText,
+            completed: false
+        });
+
+        saveTodos();
+        renderTodos();
+
+        todoInput.value = '';
+        todoInput.focus();
+    }
+
+    addTodoButton.addEventListener('click', addTodo);
+
+    // Allow Enter key to add a task
+    todoInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            addTodo();
+        }
+    });
+
+    // Display saved tasks when the page opens
+    renderTodos();
 </script>
+
 </body>
 </html>
