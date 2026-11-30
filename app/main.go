@@ -74,12 +74,12 @@ func main() {
 
 	router.GET("/login", loginPageHandler)
 	router.GET("/register", registerPageHandler)
-	router.GET("/", homePageHandler(pubKey))
+	router.GET("/", homePageHandler(db, pubKey))
 
 	//ive whiteboard
 	hub := NewHub()
 	router.GET("/board", BoardPageHandler(pubKey))
-	router.GET("/ws", WebSocketHandler(hub, pubKey))
+	router.GET("/ws", WebSocketHandler(hub, pubKey, db))
 
 	// Health check
 	router.GET("/health", func(c *gin.Context) {

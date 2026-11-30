@@ -20,10 +20,11 @@ const (
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 type Client struct { // one open WebSocket connection (one browser tab)
-	Conn     *websocket.Conn
-	Username string
-	SocketID string
-	Send     chan []byte // outgoing messages wait here for WritePump
+    Conn     *websocket.Conn
+    Username string
+    Role     string
+    SocketID string
+    Send     chan []byte // outgoing messages wait here for WritePump
 }
 
 func (c *Client) Enqueue(payload []byte) { // queues a message without blocking
@@ -70,6 +71,7 @@ func (c *Client) ReadPump(hub *Hub) { // reads messages from this browser and ac
 			hub.Broadcast(CursorMessage{
 				MessageType: "cursor",
 				Username:    c.Username, // from the server, never the client
+				Role:        c.Role,
 				X:           msg.X,
 				Y:           msg.Y,
 			}, c.SocketID)

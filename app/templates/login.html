@@ -382,7 +382,11 @@
           errorMsg.classList.add('visible');
           return;
         }
-        window.location.href = '/';
+        if (data.role_selected === false) {
+            window.location.href = '/?chooseRole=true';
+        } else {
+            window.location.href = '/';
+        }
       } catch (err) {
         errorMsg.textContent = 'Could not reach server. Please try again.';
         errorMsg.classList.add('visible');

@@ -17,11 +17,13 @@ type IncomingMessage struct { //anything a browser sends us
 type WelcomeMessage struct { //tells a new client what name the server gave it
 	MessageType string `json:"messageType"`
 	Username    string `json:"username"`
+	Role        string `json:"role"`
 }
 
 type CursorMessage struct { //one user's mouse position, sent to everyone else
 	MessageType string  `json:"messageType"`
 	Username    string  `json:"username"`
+	Role        string   `json:"role"`
 	X           float64 `json:"x"`
 	Y           float64 `json:"y"`
 }
@@ -41,9 +43,14 @@ type InitStrokesMessage struct { //sends the whole board to someone who just joi
 	Texts       []TextMessage    `json:"texts"`
 }
 
-type ActiveUsersMessage struct { //list of people currently on the board
-	MessageType string   `json:"messageType"`
-	Users       []string `json:"users"`
+type ActiveUser struct {
+    Username string `json:"username"`
+    Role     string `json:"role"`
+}
+
+type ActiveUsersMessage struct {
+    MessageType string       `json:"messageType"`
+    Users       []ActiveUser `json:"users"`
 }
 
 type UserLeftMessage struct { //tells everyone to remove a user's cursor.

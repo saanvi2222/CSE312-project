@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -60,10 +61,12 @@ func loginHandler(db *sql.DB, privKey *rsa.PrivateKey) gin.HandlerFunc {
 		// 1. Look up user safely with a parameterized query
 		var userID int64
 		var passwordHash string
+		var roleSelected bool
+
 		err := db.QueryRow(
-			"SELECT id, password_hash FROM users WHERE username = $1",
+			"SELECT id, password_hash, role_selected FROM users WHERE username = $1",
 			username,
-		).Scan(&userID, &passwordHash)
+		).Scan(&userID, &passwordHash, &roleSelected)
 		if errors.Is(err, sql.ErrNoRows) {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid username or password"})
 			return
@@ -111,12 +114,12 @@ func loginHandler(db *sql.DB, privKey *rsa.PrivateKey) gin.HandlerFunc {
 		)
 
 		c.JSON(http.StatusOK, gin.H{
-			"message":  "Login successful",
-			"token":    signedToken,
-			"Username": username, // note: using trimmed username is even cleaner than req.Username
+			"message":       "Login successful",
+			"token":         signedToken,
+			"Username":      username,
+			"role_selected": roleSelected,
 		})
-
-	}
+			}
 }
 
 //Registers a user
@@ -191,6 +194,95 @@ func registerHandler(db *sql.DB) gin.HandlerFunc {
 		c.JSON(http.StatusCreated, gin.H{"message": "User registered successfully"})
 	}
 }
+
+func saveRoleHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// Read the selected role.
+		var req struct {
+			Role string `json:"role"`
+		}
+
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Invalid request",
+			})
+			return
+		}
+
+		// Only allow these two role choices.
+		if req.Role != "student" && req.Role != "ta" {
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Invalid role",
+			})
+			return
+		}
+
+		// Get the login token from the browser cookie.
+		tokenString, err := c.Cookie("token")
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Please log in first",
+			})
+			return
+		}
+
+		// Verify the token using the RSA public key.
+		claims := &UserClaims{}
+		token, err := jwt.ParseWithClaims(
+			tokenString,
+			claims,
+			func(token *jwt.Token) (interface{}, error) {
+				if token.Method.Alg() != jwt.SigningMethodRS256.Alg() {
+					return nil, fmt.Errorf("unexpected signing method")
+				}
+				return pubKey, nil
+			},
+		)
+
+		if err != nil || !token.Valid {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Invalid login token",
+			})
+			return
+		}
+
+		// Get the user ID from the verified JWT.
+		userID, err := strconv.ParseInt(claims.Subject, 10, 64)
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Invalid user information",
+			})
+			return
+		}
+
+		// Save the selected role.
+		// TA users still need professor approval.
+		_, err = db.Exec(
+			`UPDATE users
+			 SET role = $1,
+			     ta_approved = FALSE,
+			     role_selected = TRUE
+			 WHERE id = $2`,
+			req.Role,
+			userID,
+		)
+
+		if err != nil {
+			fmt.Println("Failed to save role:", err)
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Could not save role",
+			})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"message": "Role saved successfully",
+			"role":    req.Role,
+			"pending": req.Role == "ta",
+		})
+	}
+}
+
 
 func hasSpecialChar(s string) bool {
 	for _, r := range s {

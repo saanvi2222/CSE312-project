@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rsa"
 	"crypto/x509"
+	"database/sql"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -117,29 +118,70 @@ func registerPageHandler(c *gin.Context) {
 	c.HTML(http.StatusOK, "register.html", nil)
 }
 
-func homePageHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		tokenCookie, err := c.Cookie("token")
-		if err != nil || tokenCookie == "" {
-			c.HTML(http.StatusOK, "index.html", gin.H{
-				"LoggedIn": false,
-				"Username": "",
-			})
-			return
-		}
 
-		username, err := verifyToken(tokenCookie, pubKey)
-		if err != nil {
-			c.HTML(http.StatusOK, "index.html", gin.H{
-				"LoggedIn": false,
-				"Username": "",
-			})
-			return
-		}
+func homePageHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
+    return func(c *gin.Context) {
+        tokenCookie, err := c.Cookie("token")
 
-		c.HTML(http.StatusOK, "index.html", gin.H{
-			"LoggedIn": true,
-			"Username": username,
-		})
-	}
+        if err != nil || tokenCookie == "" {
+            c.HTML(http.StatusOK, "index.html", gin.H{
+                "LoggedIn": false,
+                "Username": "",
+            })
+            return
+        }
+
+        username, err := verifyToken(tokenCookie, pubKey)
+
+        if err != nil {
+            c.HTML(http.StatusOK, "index.html", gin.H{
+                "LoggedIn": false,
+                "Username": "",
+            })
+            return
+        }
+
+        // Retrieve the user's saved role and approval status.
+        var role string
+        var roleSelected bool
+        var taApproved bool
+
+        err = db.QueryRow(
+            `SELECT role, role_selected, ta_approved
+             FROM users
+             WHERE username = $1`,
+            username,
+        ).Scan(&role, &roleSelected, &taApproved)
+
+        if err != nil {
+            fmt.Println("Failed to retrieve user role:", err)
+
+            c.HTML(http.StatusOK, "index.html", gin.H{
+                "LoggedIn": true,
+                "Username": username,
+                "RoleLabel": "Role unavailable",
+            })
+            return
+        }
+
+        // Determine what role label should be displayed.
+        roleLabel := ""
+
+        if !roleSelected {
+            roleLabel = "No role selected"
+        } else if role == "student" {
+            roleLabel = "Student"
+        } else if role == "ta" && taApproved {
+            roleLabel = "TA"
+        } else if role == "ta" {
+            roleLabel = "TA Pending"
+        }
+
+        c.HTML(http.StatusOK, "index.html", gin.H{
+            "LoggedIn":  true,
+            "Username":  username,
+            "Role":      role,
+            "RoleLabel": roleLabel,
+        })
+    }
 }

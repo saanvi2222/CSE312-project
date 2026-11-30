@@ -89,7 +89,7 @@
         switch (data.messageType) {
             case "welcome":
                 myName = data.username;
-                document.getElementById("me").textContent = myName;
+                document.getElementById("me").textContent =  `${data.username} · ${data.role}`;
                 break;
             case "init_strokes":
                 data.strokes.forEach(s => addStroke(s));
@@ -105,7 +105,7 @@
                 eraseNear(data.x, data.y, data.radius);
                 break;
             case "cursor":
-                moveCursor(data.username, data.x, data.y);
+                moveCursor(data.username,data.role, data.x, data.y);
                 break;
             case "user_left":
                 if (cursors[data.username]) {
@@ -273,7 +273,7 @@
         return `hsl(${h}, 70%, 45%)`;
     }
 
-    function moveCursor(user, x, y) {
+    function moveCursor(user, role,x, y) {
         if (!cursors[user]) {
             const el = document.createElement("div");
             el.className = "cursor";
@@ -283,7 +283,7 @@
             const label = document.createElement("span");
             label.className = "label";
             label.style.background = colorFor(user);
-            label.textContent = user;
+            label.textContent =`${user} · ${role}`;
             el.append(dot, label);
             cursorLayer.appendChild(el);
             cursors[user] = el;
@@ -295,10 +295,19 @@
     function updateUserList(users) {
         const list = document.getElementById("userList");
         list.replaceChildren();
+
         users.forEach(u => {
             const li = document.createElement("li");
-            li.textContent = u === myName ? `${u} (you)` : u;
-            li.style.color = colorFor(u);
+
+            const username = u.username;
+            const role = u.role;
+
+            li.textContent =
+                username === myName
+                    ? `${username} · ${role} (you)`
+                    : `${username} · ${role}`;
+
+            li.style.color = colorFor(username);
             list.appendChild(li);
         });
     }

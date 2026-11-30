@@ -35,7 +35,7 @@ func (h *Hub) Register(client *Client) { //adds a client, sends them the current
 	copy(texts, h.Texts)
 	h.Mu.Unlock()
 
-	client.SendJSON(WelcomeMessage{MessageType: "welcome", Username: client.Username})
+	client.SendJSON(WelcomeMessage{MessageType: "welcome", Username: client.Username, Role:client.Role})
 	client.SendJSON(InitStrokesMessage{MessageType: "init_strokes", Strokes: history, Texts: texts})
 	h.BroadcastActiveUsers()
 }
@@ -123,19 +123,33 @@ func distanceToSegment(px, py, ax, ay, bx, by float64) float64 { //shortest dist
 	cx, cy := ax+t*dx, ay+t*dy // closest point on the segment
 	return math.Hypot(px-cx, py-cy)
 }
+func (h *Hub) BroadcastActiveUsers() {
+    h.Mu.RLock()
 
-func (h *Hub) BroadcastActiveUsers() { //sends everyone the list of unique usernames.
-	h.Mu.RLock()
-	seen := make(map[string]bool)
-	users := []string{}
-	for _, client := range h.Clients {
-		if !seen[client.Username] { // one user with two tabs open only appears once
-			seen[client.Username] = true
-			users = append(users, client.Username)
-		}
-	}
-	h.Mu.RUnlock()
+    // Store each unique username together with their role.
+    seen := make(map[string]bool)
+    users := []ActiveUser{}
 
-	sort.Strings(users)
-	h.Broadcast(ActiveUsersMessage{MessageType: "active_users_list", Users: users}, "")
+    for _, client := range h.Clients {
+        if !seen[client.Username] {
+            seen[client.Username] = true
+
+            users = append(users, ActiveUser{
+                Username: client.Username,
+                Role:     client.Role,
+            })
+        }
+    }
+
+    h.Mu.RUnlock()
+
+    // Sort users alphabetically by username.
+    sort.Slice(users, func(i, j int) bool {
+        return users[i].Username < users[j].Username
+    })
+
+    h.Broadcast(ActiveUsersMessage{
+        MessageType: "active_users_list",
+        Users:       users,
+    }, "")
 }

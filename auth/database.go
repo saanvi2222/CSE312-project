@@ -60,5 +60,31 @@ func ensureUsersTable(db *sql.DB) {
 	if _, err := db.Exec(query); err != nil {
 		log.Fatalf("Failed to ensure users table: %v", err)
 	}
-	log.Println("Ensured users table exists")
+
+	// Add role and TA approval columns.
+	roleQuery := `
+	ALTER TABLE users
+	ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'student';
+
+	ALTER TABLE users
+	ADD COLUMN IF NOT EXISTS ta_approved BOOLEAN NOT NULL DEFAULT FALSE;
+	`
+
+	if _, err := db.Exec(roleQuery); err != nil {
+		log.Fatalf("Failed to add role columns: %v", err)
+	}
+
+	// Track whether the user has explicitly selected a role.
+	roleSelectedQuery := `
+	ALTER TABLE users
+	ADD COLUMN IF NOT EXISTS role_selected BOOLEAN NOT NULL DEFAULT FALSE;
+	`
+
+	if _, err := db.Exec(roleSelectedQuery); err != nil {
+		log.Fatalf("Failed to add role_selected column: %v", err)
+	}
+
+	log.Println("Ensured users table exists with role and approval columns")
 }
+
+
