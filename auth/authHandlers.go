@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
-	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -119,7 +119,7 @@ func loginHandler(db *sql.DB, privKey *rsa.PrivateKey) gin.HandlerFunc {
 			"Username":      username,
 			"role_selected": roleSelected,
 		})
-			}
+	}
 }
 
 //Registers a user
@@ -139,10 +139,10 @@ func registerHandler(db *sql.DB) gin.HandlerFunc {
 		username := strings.TrimSpace(req.Username)
 		password := req.Password
 
-		// 1. Username rules: non-empty + at least one special character
-		if username == "" || !hasSpecialChar(username) {
+		// 1. Username rules: non-empty
+		if username == "" {
 			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "Username must contain at least one special character",
+				"error": "Username Field MUST be Filled Out",
 			})
 			return
 		}
@@ -308,7 +308,7 @@ func saveRoleHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
 				return
 			}
 		}
-		
+
 		c.JSON(http.StatusOK, gin.H{
 			"message": "Role saved successfully",
 			"role":    req.Role,
@@ -316,8 +316,6 @@ func saveRoleHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
 		})
 	}
 }
-
-
 
 func hasSpecialChar(s string) bool {
 	for _, r := range s {

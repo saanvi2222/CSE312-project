@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -7,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -126,7 +126,6 @@ func approvalPageHandler(db *sql.DB) gin.HandlerFunc {
 	}
 }
 
-// Processes the confirmed approval or rejection.
 func processTAApprovalHandler(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token := c.PostForm("token")
@@ -160,8 +159,21 @@ func processTAApprovalHandler(db *sql.DB) gin.HandlerFunc {
 			tokenHash,
 		).Scan(&requestID, &userID, &expiresAt, &usedAt)
 
-		if err != nil || usedAt.Valid || time.Now().After(expiresAt) {
-			c.String(http.StatusGone, "This approval link is invalid, expired, or already used.")
+		if err != nil {
+			log.Printf("TA approval token lookup failed: %v", err)
+			c.String(http.StatusGone, "This approval link is invalid or no longer exists.")
+			return
+		}
+
+		if usedAt.Valid {
+			log.Printf("TA approval request %d was already used", requestID)
+			c.String(http.StatusGone, "This approval link has already been used.")
+			return
+		}
+
+		if time.Now().After(expiresAt) {
+			log.Printf("TA approval request %d expired at %v", requestID, expiresAt)
+			c.String(http.StatusGone, "This approval link has expired.")
 			return
 		}
 
@@ -182,29 +194,33 @@ func processTAApprovalHandler(db *sql.DB) gin.HandlerFunc {
 		}
 
 		if err != nil {
+			log.Printf("Failed to update user role: %v", err)
 			c.String(http.StatusInternalServerError, "Could not update user role")
 			return
 		}
+
 		approvalDecision := "rejected"
 		if decision == "approve" {
 			approvalDecision = "approved"
 		}
 
+		// IMPORTANT: Only mark the specific request as used.
 		_, err = tx.Exec(
 			`UPDATE ta_approval_requests
-			SET used_at = NOW(), decision = $1
-			WHERE user_id = $2 AND used_at IS NULL`,
+			 SET used_at = NOW(), decision = $1
+			 WHERE id = $2 AND used_at IS NULL`,
 			approvalDecision,
-			userID,
+			requestID,
 		)
-				
 
 		if err != nil {
+			log.Printf("Failed to save TA approval decision: %v", err)
 			c.String(http.StatusInternalServerError, "Could not save decision")
 			return
 		}
 
 		if err := tx.Commit(); err != nil {
+			log.Printf("Failed to commit TA approval: %v", err)
 			c.String(http.StatusInternalServerError, "Could not complete decision")
 			return
 		}
