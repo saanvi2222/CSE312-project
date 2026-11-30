@@ -14,7 +14,10 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
-      
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      GEMINI_BACKUP_MODEL: ${GEMINI_BACKUP_MODEL:-}
+
   auth:
     build: ./auth
     container_name: cse312-auth

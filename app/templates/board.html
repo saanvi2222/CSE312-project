@@ -165,6 +165,34 @@
         }
         .chat-msg .meta { font-size: 11px; color: #9ea5b8; }
         .chat-msg .body { color: #f3f4f6; word-break: break-word; }
+        #tutorTopic {
+            width: 100%;
+            padding: 6px 8px;
+            border-radius: 6px;
+            border: 1px solid #555;
+            background: #1e1e2e;
+            color: #fff;
+            font-size: 12.5px;
+            margin-bottom: 6px;
+        }
+        #tutorLog {
+            height: 170px;
+            overflow-y: auto;
+            background: #1e1e2e;
+            border: 1px solid #3c3c56;
+            border-radius: 6px;
+            padding: 8px;
+            font-size: 12.5px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .tutor-answer .body { color: #a7f3d0; white-space: pre-wrap; }
+        .tutor-error .body { color: #fca5a5; }
+        .tutor-sources { margin-top: 4px; font-size: 11px; }
+        .tutor-sources a { display: block; color: #7dd3fc; text-decoration: none; }
+        .tutor-sources a:hover { text-decoration: underline; }
+        .tutor-hint { font-size: 11px; color: #9ea5b8; margin: -4px 0 6px; }
         #notice {
             font-size: 12px;
             color: #fde68a;
@@ -227,6 +255,17 @@
             <form id="chatForm" class="row-form">
                 <input id="chatInput" type="text" maxlength="400" placeholder="Send a question or note...">
                 <button type="submit" class="mini-btn">Send</button>
+            </form>
+        </div>
+
+        <div class="panel">
+            <h3>🤖 AI Tutor</h3>
+            <div class="tutor-hint">Hints from the lecture slides, not solutions · everyone on the board sees it</div>
+            <select id="tutorTopic"></select>
+            <div id="tutorLog"></div>
+            <form id="tutorForm" class="row-form">
+                <input id="tutorInput" type="text" maxlength="500" placeholder="Ask about this topic (no personal info)">
+                <button type="submit" id="tutorBtn" class="mini-btn admit">Ask</button>
             </form>
         </div>
     </aside>
@@ -314,6 +353,9 @@
                 data.strokes.forEach(s => addStroke(s));
                 (data.texts || []).forEach(t => addText(t));
                 redraw();
+                fillTopics(data.topics || []);
+                document.getElementById("tutorLog").replaceChildren();
+                (data.aiChat || []).forEach(m => appendTutor(m));
                 break;
             case "drawing":
                 addStroke(data);
@@ -346,6 +388,10 @@
                 admittedUser = data.admitted || "";
                 renderQueue(data.queue || []);
                 syncPermissionsUI();
+                break;
+            case "ai_question": // someone asked the AI tutor (maybe us)
+            case "ai_answer":   // the tutor answered
+                appendTutor(data);
                 break;
             case "chat":
                 appendChat(data);
@@ -447,6 +493,66 @@
         if (!text) return;
         send({ messageType: "chat", text });
         input.value = "";
+    });
+
+    // ---------- AI tutor (Objective 4) ----------
+    function fillTopics(topics) { // the topic list comes from the server (syllabus.go)
+        const select = document.getElementById("tutorTopic");
+        if (select.options.length) return; // keep the user's choice on reconnect
+        topics.forEach(t => {
+            const opt = document.createElement("option");
+            opt.value = t;
+            opt.textContent = t;
+            select.appendChild(opt);
+        });
+    }
+
+    function appendTutor(msg) { // show a question or answer; textContent, so nothing is treated as HTML
+        const log = document.getElementById("tutorLog");
+        const entry = document.createElement("div");
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        const body = document.createElement("div");
+        body.className = "body";
+        body.textContent = msg.text;
+        if (msg.messageType === "ai_question") {
+            entry.className = "chat-msg";
+            meta.textContent = `${msg.username} asked about ${msg.topic}`;
+        } else {
+            entry.className = "chat-msg " + (msg.isError ? "tutor-error" : "tutor-answer");
+            meta.textContent = `🤖 Tutor → ${msg.username}`;
+        }
+        entry.append(meta, body);
+
+        const sources = (msg.sources || []).filter(s => s.url.startsWith("https://cse312.com/")); // only real course links
+        if (sources.length) { // the slides the tutor cited, each opening that exact slide
+            const list = document.createElement("div");
+            list.className = "tutor-sources";
+            sources.forEach(s => {
+                const a = document.createElement("a");
+                a.href = s.url;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                a.textContent = "📄 " + s.label;
+                list.appendChild(a);
+            });
+            entry.appendChild(list);
+        }
+
+        log.appendChild(entry);
+        log.scrollTop = log.scrollHeight;
+    }
+
+    document.getElementById("tutorForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = document.getElementById("tutorInput");
+        const text = input.value.trim();
+        if (!text) return;
+        send({ messageType: "ai_question", topic: document.getElementById("tutorTopic").value, text });
+        input.value = "";
+        const btn = document.getElementById("tutorBtn");
+        btn.disabled = true; // matches the 10-second limit on the server
+        setTimeout(() => btn.disabled = false, 10000);
     });
 
     clearBtn.addEventListener("click", () => {
