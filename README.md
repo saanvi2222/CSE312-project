@@ -1,8 +1,10 @@
-# CSE 312 Project
+# CSE 312 Project — Online Office Hours
 
 ## Overview
 
-This project is a web application built using Go and the Gin web framework. It uses PostgreSQL for database storage, Docker Compose to manage the application services, and Nginx as a reverse proxy.
+Online Office Hours is a real-time web application built using Go and the Gin web framework. It allows users to interact through shared online spaces and access features such as messaging, video calls, and AI-powered tutoring.
+
+The application uses PostgreSQL for persistent data storage, Docker Compose to manage its services, and Nginx as a reverse proxy.
 
 ## Technologies Used
 
@@ -12,80 +14,111 @@ This project is a web application built using Go and the Gin web framework. It u
 - **Docker** – Containerization
 - **Docker Compose** – Multi-container management
 - **Nginx** – Reverse proxy
-
-## Project Structure
-
-```text
-CSE-312-PROJ/
-├── app/
-│   ├── main.go
-│   └── templates/
-│       └── index.html
-├── nginx/
-│   └── default.conf
-├── .dockerignore
-├── .gitignore
-├── .env.example
-├── Dockerfile
-├── docker-compose.yml
-├── go.mod
-├── go.sum
-└── README.md
-```
+- **Gemini API** – AI-powered tutoring
 
 ## Prerequisites
 
-Install the following before running the project:
+Install the following before running the application:
 
 - Docker Desktop
 - Git
+- A Google account and Gemini API key for AI tutoring functionality
 
 ## Setup Instructions
 
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd CSE-312-PROJ
+git clone https://github.com/saanvi2222/CSE312-project.git
+cd CSE312-project
 ```
 
 ### 2. Configure environment variables
 
-Create a `.env` file in the project root using `.env.example` as a template.
+The application uses environment variables for database credentials and external API integrations.
 
-On Windows Command Prompt:
+The repository includes an `.env.example` file containing the required variable names and example values.
+
+Create your local `.env` file using the template.
+
+**Windows Command Prompt:**
 
 ```cmd
 copy .env.example .env
 ```
 
-The `.env` file contains the PostgreSQL configuration. Do not commit this file to Git.
+**macOS/Linux:**
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and configure the values:
+
+| Variable | Description |
+|---|---|
+| `DB_USER` | PostgreSQL username |
+| `DB_PASSWORD` | PostgreSQL password |
+| `DB_NAME` | PostgreSQL database name |
+| `GEMINI_API_KEY` | API key for AI tutoring |
+| `GEMINI_MODEL` | Gemini model used by the application |
+| `GEMINI_BACKUP_MODEL` | Optional backup Gemini model |
+| `RESEND_API_KEY` | API key for email functionality |
+| `TA_APPROVAL_EMAIL` | Email address used for TA approval notifications |
+
+#### Gemini API Key Requirement
+
+The AI Tutor features use Google's Gemini API. You must obtain your own Gemini API key through **Google AI Studio**.
+
+1. Visit https://aistudio.google.com/apikey.
+2. Sign in with your Google account.
+3. Create an API key.
+4. Copy the key into the `GEMINI_API_KEY` variable in your local `.env` file.
+
+A Gemini API key is required to use the AI-powered tutoring functionality.
+
+#### Resend API Key Requirement
+
+The application also uses Resend for email functionality.
+
+1. Visit https://resend.com/api-keys.
+2. Create a Resend API key.
+3. Add it to the `RESEND_API_KEY` variable in your `.env` file.
+
+Configure `TA_APPROVAL_EMAIL` with the email address that should receive TA approval notifications.
+
+**Important:** Never commit your `.env` file or API keys to GitHub. The `.env` file is excluded through `.gitignore`. Only `.env.example` is committed.
 
 ### 3. Build and start the application
 
-Run:
+From the project root, run:
 
 ```bash
 docker compose up --build
 ```
 
-Docker Compose starts three services:
+Docker Compose starts the four application services:
 
-- Go application
-- PostgreSQL database
-- Nginx reverse proxy
+1. **Nginx** – Reverse proxy that receives incoming HTTP requests.
+2. **Go application** – Handles application routes and application functionality.
+3. **Authentication server** – Handles registration, login, logout, and JWT issuance.
+4. **PostgreSQL** – Stores application data persistently.
 
-### 4. Open the application
+### 4. Access the application
+
+Once all services have started, open:
+
+**http://localhost:8080/**
+
+The application's home page is served at `/`.
+
+### 5. Verify the database connection
 
 Visit:
 
-http://localhost:8080
-
-### 5. Test the database connection
-
-Visit:
-
+```text
 http://localhost:8080/health
+```
 
 A successful response indicates that the application is running and connected to PostgreSQL.
 
@@ -103,17 +136,22 @@ The database time will vary.
 
 ## Architecture
 
-The application uses three Docker services.
+The application runs using Docker Compose with four separate services.
 
-1. **Nginx:** Receives incoming HTTP requests on port 80 and forwards them to the Go application.
-2. **Go application:** Handles application routes and communicates with PostgreSQL.
-3. **PostgreSQL:** Stores application data and is accessible internally through the Docker network.
+- **Nginx:** Acts as a reverse proxy and receives HTTP requests on port 8080 through its port 80 mapping. It routes authentication requests to the authentication server and other application requests to the Go application.
+- **Go application:** Runs the main application using the Gin web framework. It handles application functionality and communicates with PostgreSQL.
+- **Authentication server:** Runs separately from the main application and handles user registration, login, logout, and JWT generation.
+- **PostgreSQL:** Stores application data and is accessible internally through the Docker network.
 
-The application is exposed locally through Nginx on port 8080. PostgreSQL does not publish a host port.
+The application is accessible locally at `http://localhost:8080`. PostgreSQL is not exposed through a public host port.
 
-## Stopping the Application
+## Database Persistence
 
-Press `Ctrl + C` in the terminal running Docker Compose, then run:
+PostgreSQL uses a Docker named volume to persist data across container restarts.
+
+Stopping and restarting the application does not remove the stored database data.
+
+To remove the containers without deleting persistent data:
 
 ```bash
 docker compose down
@@ -125,8 +163,30 @@ To remove the containers and database volume:
 docker compose down -v
 ```
 
-**Warning:** Removing the volume deletes the persisted PostgreSQL data.
+**Warning:** Removing the database volume permanently deletes the persisted PostgreSQL data.
+
+## Stopping the Application
+
+If Docker Compose is running in the foreground, press `Ctrl + C`.
+
+Then run:
+
+```bash
+docker compose down
+```
 
 ## Deployment
 
-Public deployment URL: **To be added after deployment.**
+**Public Application URL:** To be added after deployment.
+
+The production application will be hosted on a publicly accessible server using a domain name and HTTPS.
+
+The production deployment will include:
+
+- A registered domain name with DNS configured to point to the server.
+- Nginx configured as a reverse proxy.
+- A valid HTTPS certificate.
+- Automatic redirection from HTTP (port 80) to HTTPS (port 443).
+- Secure handling of API keys, database credentials, and private authentication keys.
+
+The application will continue to support local execution through Docker Compose at `http://localhost:8080`.
