@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Whiteboard — Office Hours Studio</title>
+
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: sans-serif;
+            background: #1e1e2e;
+            color: #eee;
+        }
+
+        #bar {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 8px 14px;
+            background: #2a2a3d;
+            flex-wrap: wrap;
+            border-bottom: 1px solid #3c3c56;
+        }
+
+        .pill-badge {
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            background: #3a3a50;
+            color: #2ee5c5;
+        }
+
+        .perm-badge {
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            background: #123d36;
+            color: #2ee5c5;
+        }
+
+        .tool {
+            padding: 4px 10px;
+            border-radius: 6px;
+            border: 1px solid #555;
+            background: #3a3a50;
+            color: #eee;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .tool:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .tool.active {
+            background: #0f766e;
+            border-color: #2ee5c5;
+        }
+
+        .tool.danger {
+            background: #5c2430;
+            border-color: #e53935;
+        }
+
+        .swatch {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            cursor: pointer;
+        }
+
+        #layout {
+            padding: 12px;
+        }
+
+        #wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            max-height: calc(100vh - 90px);
+            margin: 0 auto;
+        }
+
+        #canvas {
+            width: 100%;
+            height: 100%;
+            background: #fff;
+            border-radius: 8px;
+            cursor: crosshair;
+            display: block;
+        }
+
+        #textInput {
+            position: absolute;
+            z-index: 5;
+            min-width: 160px;
+            padding: 2px 4px;
+            border: 2px dashed #0f766e;
+            background: rgba(255,255,255,0.92);
+            font-family: sans-serif;
+            outline: none;
+        }
+
+        #notice {
+            font-size: 12px;
+            color: #fde68a;
+            min-height: 16px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="bar">
+    <span><b>My Personal Whiteboard</b></span>
+
+    <span id="status" class="pill-badge">Loading...</span>
+    <span id="permBadge" class="perm-badge">Private · Only you can edit</span>
+
+    <span>Color:</span>
+
+    <div class="swatch" style="background:#000000" data-color="#000000"></div>
+    <div class="swatch" style="background:#e53935" data-color="#e53935"></div>
+    <div class="swatch" style="background:#1e88e5" data-color="#1e88e5"></div>
+    <div class="swatch" style="background:#43a047" data-color="#43a047"></div>
+
+    <input type="color" id="colorPicker" value="#000000">
+
+    <span>Tool:</span>
+
+    <button id="penBtn" class="tool active">✏️ Pen</button>
+    <button id="eraserBtn" class="tool">🧽 Eraser</button>
+    <button id="textBtn" class="tool">🔤 Text</button>
+
+    <select id="textSize" title="Text size">
+        <option value="16">Small</option>
+        <option value="24" selected>Medium</option>
+        <option value="40">Large</option>
+    </select>
+
+    <button id="clearBtn" class="tool danger">🗑️ Clear Board</button>
+</div>
+
+<div id="layout">
+    <div id="notice"></div>
+
+    <div id="wrap">
+        <canvas id="canvas" width="1600" height="900"></canvas>
+        <input id="textInput" type="text" maxlength="200"
+               placeholder="Type, then Enter" hidden>
+    </div>
+</div>
+
+<script>
+    const BOARD_W = 1600;
+    const BOARD_H = 900;
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+
+    const colorPicker = document.getElementById("colorPicker");
+    const statusEl = document.getElementById("status");
+    const noticeEl = document.getElementById("notice");
+    const clearBtn = document.getElementById("clearBtn");
+    const textInput = document.getElementById("textInput");
+
+    let currentColor = "#000000";
+    let isDrawing = false;
+    let lastX = null;
+    let lastY = null;
+    let tool = "pen";
+    let textSpot = null;
+    let boardLoaded = false;
+    let saveTimer = null;
+
+    const strokes = [];
+    const texts = [];
+
+    const ERASE_RADIUS = 20;
+
+    // Load this user's private board from the backend.
+    async function loadBoard() {
+        try {
+            const response = await fetch("/api/personal-board", {
+                method: "GET",
+                credentials: "same-origin"
+            });
+
+            if (response.status === 401) {
+                window.location.href = "/login";
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error("Could not load your board.");
+            }
+
+            const data = await response.json();
+
+            strokes.length = 0;
+            texts.length = 0;
+
+            (data.strokes || []).forEach(s => strokes.push(s));
+            (data.texts || []).forEach(t => texts.push(t));
+
+            redraw();
+
+            boardLoaded = true;
+            statusEl.textContent = "Private · Loaded";
+        } catch (error) {
+            console.error(error);
+            statusEl.textContent = "Load failed";
+            showNotice("Could not load your personal board.");
+        }
+    }
+
+    // Save drawings to the logged-in user's private board.
+    async function saveBoard() {
+        if (!boardLoaded) return;
+
+        statusEl.textContent = "Saving...";
+
+        try {
+            const response = await fetch("/api/personal-board", {
+                method: "PUT",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    strokes: strokes,
+                    texts: texts
+                })
+            });
+
+            if (response.status === 401) {
+                window.location.href = "/login";
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error("Could not save your board.");
+            }
+
+            statusEl.textContent = "All changes saved";
+        } catch (error) {
+            console.error(error);
+            statusEl.textContent = "Save failed";
+            showNotice("Your changes could not be saved.");
+        }
+    }
+
+    // Wait briefly after drawing before saving.
+    function scheduleSave() {
+        if (!boardLoaded) return;
+
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveBoard, 500);
+    }
+
+    function showNotice(message) {
+        noticeEl.textContent = message;
+
+        clearTimeout(showNotice.timer);
+
+        showNotice.timer = setTimeout(() => {
+            noticeEl.textContent = "";
+        }, 3500);
+    }
+
+    function toBoard(e) {
+        const rect = canvas.getBoundingClientRect();
+
+        return {
+            x: Math.round((e.clientX - rect.left) / rect.width * BOARD_W),
+            y: Math.round((e.clientY - rect.top) / rect.height * BOARD_H)
+        };
+    }
+
+    function drawLine(startX, startY, endX, endY, color) {
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+    }
+
+    function drawText(t) {
+        ctx.font = `${t.size}px sans-serif`;
+        ctx.textBaseline = "top";
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.text, t.x, t.y);
+    }
+
+    function redraw() {
+        ctx.clearRect(0, 0, BOARD_W, BOARD_H);
+
+        strokes.forEach(s => {
+            drawLine(s.startX, s.startY, s.endX, s.endY, s.color);
+        });
+
+        texts.forEach(t => drawText(t));
+    }
+
+    function addStroke(s) {
+        strokes.push(s);
+        drawLine(s.startX, s.startY, s.endX, s.endY, s.color);
+    }
+
+    function textNear(t, x, y, radius) {
+        const width = [...t.text].length * t.size * 0.6;
+
+        const closestX = Math.max(t.x, Math.min(x, t.x + width));
+        const closestY = Math.max(t.y, Math.min(y, t.y + t.size));
+
+        return Math.hypot(x - closestX, y - closestY) <= radius;
+    }
+
+    function distanceToSegment(px, py, ax, ay, bx, by) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const lengthSq = dx * dx + dy * dy;
+
+        let t = 0;
+
+        if (lengthSq > 0) {
+            t = ((px - ax) * dx + (py - ay) * dy) / lengthSq;
+            t = Math.max(0, Math.min(1, t));
+        }
+
+        return Math.hypot(
+            px - (ax + t * dx),
+            py - (ay + t * dy)
+        );
+    }
+
+    function eraseNear(x, y, radius) {
+        let removed = false;
+
+        for (let i = strokes.length - 1; i >= 0; i--) {
+            const s = strokes[i];
+
+            if (
+                distanceToSegment(
+                    x, y,
+                    s.startX, s.startY,
+                    s.endX, s.endY
+                ) <= radius
+            ) {
+                strokes.splice(i, 1);
+                removed = true;
+            }
+        }
+
+        for (let i = texts.length - 1; i >= 0; i--) {
+            if (textNear(texts[i], x, y, radius)) {
+                texts.splice(i, 1);
+                removed = true;
+            }
+        }
+
+        if (removed) {
+            redraw();
+            scheduleSave();
+        }
+    }
+
+    function openTextInput(point) {
+        textSpot = point;
+
+        textInput.style.left = (point.x / BOARD_W * 100) + "%";
+        textInput.style.top = (point.y / BOARD_H * 100) + "%";
+
+        textInput.value = "";
+        textInput.hidden = false;
+        textInput.focus();
+    }
+
+    function closeTextInput() {
+        textInput.hidden = true;
+        textSpot = null;
+    }
+
+    textInput.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            closeTextInput();
+            return;
+        }
+
+        if (e.key !== "Enter") return;
+
+        const content = textInput.value.trim();
+
+        if (content && textSpot && boardLoaded) {
+            const t = {
+                x: textSpot.x,
+                y: textSpot.y,
+                text: content,
+                color: currentColor,
+                size: Number(document.getElementById("textSize").value)
+            };
+
+            texts.push(t);
+            drawText(t);
+            scheduleSave();
+        }
+
+        closeTextInput();
+    });
+
+    textInput.addEventListener("blur", closeTextInput);
+
+    canvas.addEventListener("mousedown", (e) => {
+        if (!boardLoaded) {
+            showNotice("Please wait for your board to load.");
+            return;
+        }
+
+        if (tool === "text") {
+            e.preventDefault();
+            openTextInput(toBoard(e));
+            return;
+        }
+
+        isDrawing = true;
+
+        const point = toBoard(e);
+        lastX = point.x;
+        lastY = point.y;
+    });
+
+    function stopDrawing() {
+        if (isDrawing) {
+            isDrawing = false;
+            scheduleSave();
+        }
+
+        lastX = null;
+        lastY = null;
+    }
+
+    canvas.addEventListener("mouseup", stopDrawing);
+    canvas.addEventListener("mouseleave", stopDrawing);
+
+    canvas.addEventListener("mousemove", (e) => {
+        if (!isDrawing || !boardLoaded) return;
+
+        const point = toBoard(e);
+
+        if (tool === "eraser") {
+            eraseNear(point.x, point.y, ERASE_RADIUS);
+        } else {
+            const segment = {
+                startX: lastX,
+                startY: lastY,
+                endX: point.x,
+                endY: point.y,
+                color: currentColor
+            };
+
+            addStroke(segment);
+
+            lastX = point.x;
+            lastY = point.y;
+        }
+    });
+
+    function setColor(color) {
+        currentColor = color;
+        colorPicker.value = color;
+    }
+
+    document.querySelectorAll(".swatch").forEach(swatch => {
+        swatch.addEventListener("click", () => {
+            setColor(swatch.dataset.color);
+        });
+    });
+
+    colorPicker.addEventListener("input", (e) => {
+        currentColor = e.target.value;
+    });
+
+    function setTool(newTool) {
+        tool = newTool;
+
+        document.getElementById("penBtn")
+            .classList.toggle("active", tool === "pen");
+
+        document.getElementById("eraserBtn")
+            .classList.toggle("active", tool === "eraser");
+
+        document.getElementById("textBtn")
+            .classList.toggle("active", tool === "text");
+
+        canvas.style.cursor =
+            tool === "eraser" ? "cell" :
+            tool === "text" ? "text" :
+            "crosshair";
+    }
+
+    document.getElementById("penBtn").addEventListener("click", () => {
+        setTool("pen");
+    });
+
+    document.getElementById("eraserBtn").addEventListener("click", () => {
+        setTool("eraser");
+    });
+
+    document.getElementById("textBtn").addEventListener("click", () => {
+        setTool("text");
+    });
+
+    clearBtn.addEventListener("click", () => {
+        if (!boardLoaded) return;
+
+        if (!confirm("Are you sure you want to clear your personal board?")) {
+            return;
+        }
+
+        strokes.length = 0;
+        texts.length = 0;
+
+        redraw();
+        scheduleSave();
+
+        showNotice("Your personal board has been cleared.");
+    });
+
+    // Load the board when the page opens.
+    loadBoard();
+</script>
+
+</body>
+</html>

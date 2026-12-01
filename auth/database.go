@@ -102,6 +102,23 @@ func ensureUsersTable(db *sql.DB) {
 	if _, err := db.Exec(approvalRequestsQuery); err != nil {
 		log.Fatalf("Failed to create TA approval requests table: %v", err)
 	}
+		// Store one private whiteboard for each user.
+		personalBoardsQuery := `
+		CREATE TABLE IF NOT EXISTS personal_boards (
+			id SERIAL PRIMARY KEY,
+			user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+			strokes JSONB NOT NULL DEFAULT '[]'::jsonb,
+			texts JSONB NOT NULL DEFAULT '[]'::jsonb,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		);
+		`
+
+		if _, err := db.Exec(personalBoardsQuery); err != nil {
+			log.Fatalf("Failed to create personal boards table: %v", err)
+		}
+
+		log.Println("Ensured personal boards table exists")
 
 
 

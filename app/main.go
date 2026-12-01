@@ -48,6 +48,7 @@ func main() {
 	}
 
 	fmt.Println("Successfully connected to PostgreSQL!")
+	
 
 	publicKeyURL := os.Getenv("AUTH_PUBLIC_KEY_URL")
 	if publicKeyURL == "" {
@@ -70,6 +71,7 @@ func main() {
 		"templates/login.html",
 		"templates/register.html",
 		"templates/board.html", // NEW
+		"templates/personal-board.html",
 	)
 
 	router.GET("/login", loginPageHandler)
@@ -79,8 +81,10 @@ func main() {
 	//ive whiteboard
 	hub := NewHub()
 	router.GET("/board", BoardPageHandler(pubKey))
+	router.GET("/personal-board", PersonalBoardPageHandler(pubKey))
 	router.GET("/ws", WebSocketHandler(hub, pubKey, db))
-
+	router.GET("/api/personal-board", PersonalBoardDataHandler(pubKey, db))
+    router.PUT("/api/personal-board", SavePersonalBoardHandler(pubKey, db))
 	// Health check
 	router.GET("/health", func(c *gin.Context) {
 		var currentTime string
