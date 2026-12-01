@@ -177,24 +177,24 @@ docker compose down
 
 ## Deployment
 
-**Public Application URL:** To be added after deployment.
+**Public Application URL:** https://live-officehours.duckdns.org
 
-The production application will be hosted on a publicly accessible server using a domain name and HTTPS.
+The application is deployed on a DigitalOcean server (Ubuntu) and served over HTTPS.
 
-The production deployment will include:
+- **Domain:** `live-officehours.duckdns.org`, with a DNS record pointing to the server.
+- **Reverse proxy:** Nginx, configured in `nginx/prod.conf`.
+- **HTTPS:** a valid, free Let's Encrypt certificate obtained with Certbot. The certificate and its private key stay on the server in `/etc/letsencrypt` and are never committed to the repository.
+- **Redirect:** all HTTP requests (port 80) are redirected to the same path on HTTPS (port 443).
+- **WebSockets:** the whiteboard connects over WSS through Nginx.
+- **Secrets:** API keys, database credentials, and the auth server's private key are kept in `.env` and Docker volumes on the server, never in the repository. The database port is not exposed to the internet.
 
-- A registered domain name with DNS configured to point to the server.
-- Nginx configured as a reverse proxy.
-- A valid HTTPS certificate.
-- Automatic redirection from HTTP (port 80) to HTTPS (port 443).
-- Secure handling of API keys, database credentials, and private authentication keys.
+### Running it
 
-The application will continue to support local execution through Docker Compose at `http://localhost:8080`.
+- **Locally (used for grading):** `docker compose up`, then open http://localhost:8080
+- **On the server:** `docker compose -f docker-compose.yaml -f docker-compose.prod.yml up -d --build`
 
-## Deployment
+`docker-compose.prod.yml` only changes Nginx for production (ports 80 and 443, the HTTPS config and the certificates), so local development is unchanged.
 
-Live app: https://live-officehours.duckdns.org
+---
 
-- Locally (for grading): `docker compose up` → http://localhost:8080
-- On the server: `docker compose -f docker-compose.yaml -f docker-compose.prod.yml up -d --build`
-- HTTPS uses a free Let's Encrypt certificate from Certbot. The certificate and its private key stay on the server in `/etc/letsencrypt` and are never committed. `nginx/prod.conf` redirects all HTTP (port 80) requests to the same path on HTTPS (port 443).
+Developed by Ebony, Saanvi and Chantal <3
