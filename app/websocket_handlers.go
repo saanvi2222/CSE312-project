@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"database/sql"
 	"encoding/json"
+	"strings"
+	"unicode/utf8"
 
 
 	"github.com/gin-gonic/gin"
@@ -255,5 +257,70 @@ func SavePersonalBoardHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 		}
 
 		c.JSON(http.StatusOK, gin.H{"message": "Personal board saved"})
+	}
+}
+// AITutorPageHandler displays the private AI Tutor page.
+func AITutorPageHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// Only logged-in users can access this page.
+		_, loggedIn := usernameFromRequest(c, pubKey)
+		if !loggedIn {
+			c.Redirect(http.StatusSeeOther, "/login")
+			return
+		}
+
+		c.HTML(http.StatusOK, "ai-tutor.html", gin.H{})
+	}
+}
+// AITutorAskHandler handles private AI Tutor questions.
+func AITutorAskHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		username, loggedIn := usernameFromRequest(c, pubKey)
+		if !loggedIn {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Please log in first."})
+			return
+		}
+
+		var request struct {
+			Topic    string `json:"topic"`
+			Question string `json:"question"`
+		}
+
+		if err := c.ShouldBindJSON(&request); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request."})
+			return
+		}
+
+		request.Question = strings.TrimSpace(request.Question)
+		length := utf8.RuneCountInString(request.Question)
+
+		if length == 0 || length > maxQuestionLen || !IsValidTopic(request.Topic) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Please enter a valid question and topic."})
+			return
+		}
+
+		if !aiLimiter.Allow(username) {
+			c.JSON(http.StatusTooManyRequests, gin.H{"error": "Please wait a few seconds before asking again."})
+			return
+		}
+
+		slides := SlidesForTopic(request.Topic)
+
+		answer, err := AskGemini(tutorPrompt(request.Topic, nil, slides), request.Question)
+		if err != nil {
+			log.Println("private tutor error:", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Sorry, the tutor couldn't answer right now."})
+			return
+		}
+
+		answer, sources := ResolveCitations(answer, slides)
+
+		c.JSON(http.StatusOK, AIChatMessage{
+			MessageType: "ai_answer",
+			Username:    username,
+			Topic:       request.Topic,
+			Text:        answer,
+			Sources:     sources,
+		})
 	}
 }

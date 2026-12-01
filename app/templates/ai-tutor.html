@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ask AI Tutor — Online Office Hours</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #1e1e2e;
+            color: #eee;
+        }
+
+        .page {
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 25px;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+        }
+
+        .description {
+            color: #aaa;
+            margin-bottom: 25px;
+        }
+
+        .tutor-box {
+            background: #29293d;
+            border: 1px solid #41415c;
+            border-radius: 12px;
+            padding: 22px;
+        }
+
+        select, input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 7px;
+            border: 1px solid #555570;
+            background: #1e1e2e;
+            color: white;
+            font-size: 15px;
+        }
+
+        #conversation {
+            min-height: 300px;
+            max-height: 500px;
+            overflow-y: auto;
+            margin: 20px 0;
+            padding: 15px;
+            background: #1e1e2e;
+            border-radius: 8px;
+        }
+
+        .message {
+            padding: 12px;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+
+        .user-message {
+            background: #41416b;
+        }
+
+        .ai-message {
+            background: #34344a;
+        }
+
+        .question-form {
+            display: flex;
+            gap: 10px;
+        }
+
+        .question-form input {
+            flex: 1;
+        }
+
+        button {
+            padding: 12px 22px;
+            border: none;
+            border-radius: 7px;
+            background: #7777e8;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #6666d0;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .source-link {
+            display: block;
+            margin-top: 8px;
+            color: #aaaaff;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+    <main class="page">
+        <h1>✨ Ask AI Tutor</h1>
+
+        <p class="description">
+            Ask questions about CSE 312 and get guidance based on the course lectures.
+        </p>
+
+        <section class="tutor-box">
+            <label for="tutorTopic">Choose a course topic</label>
+            <br><br>
+
+            <select id="tutorTopic">
+                <option value="">Select a topic</option>
+                <option value="HTTP and sockets">HTTP and sockets</option>
+                <option value="Forms and databases">Forms and databases</option>
+                <option value="Cookies">Cookies</option>
+                <option value="Docker">Docker</option>
+                <option value="Concurrency">Concurrency</option>
+                <option value="Authentication">Authentication</option>
+                <option value="XSRF and CORS">XSRF and CORS</option>
+                <option value="OAuth">OAuth</option>
+                <option value="File uploads">File uploads</option>
+                <option value="Video streaming">Video streaming</option>
+                <option value="WebSockets">WebSockets</option>
+                <option value="WebRTC">WebRTC</option>
+                <option value="Deployment">Deployment</option>
+                <option value="JWTs">JWTs</option>
+                <option value="DoS attacks">DoS attacks</option>
+                <option value="Encryption and TLS">Encryption and TLS</option>
+            </select>
+
+            <div id="conversation">
+                <div class="message ai-message">
+                    Hi! I'm your CSE 312 AI Tutor. Choose a topic and ask me a question.
+                </div>
+            </div>
+
+            <form class="question-form" id="tutorForm">
+                <input
+                    id="tutorInput"
+                    type="text"
+                    maxlength="500"
+                    placeholder="Ask a question..."
+                    required
+                >
+                <button type="submit" id="tutorBtn">Ask</button>
+            </form>
+        </section>
+    </main>
+
+    <script>
+        const tutorForm = document.getElementById("tutorForm");
+        const tutorInput = document.getElementById("tutorInput");
+        const tutorTopic = document.getElementById("tutorTopic");
+        const tutorBtn = document.getElementById("tutorBtn");
+        const conversation = document.getElementById("conversation");
+
+        // Adds a message to the conversation.
+        function addMessage(text, className) {
+            const message = document.createElement("div");
+            message.className = "message " + className;
+            message.textContent = text;
+
+            conversation.appendChild(message);
+            conversation.scrollTop = conversation.scrollHeight;
+
+            return message;
+        }
+
+        // Sends the question privately to the backend.
+        tutorForm.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const question = tutorInput.value.trim();
+            const topic = tutorTopic.value;
+
+            if (!topic) {
+                addMessage("Please select a course topic first.", "ai-message");
+                return;
+            }
+
+            if (!question) {
+                return;
+            }
+
+            addMessage(question, "user-message");
+
+            tutorInput.value = "";
+            tutorBtn.disabled = true;
+            tutorBtn.textContent = "Thinking...";
+
+            const loadingMessage = addMessage(
+                "Your tutor is thinking...",
+                "ai-message"
+            );
+
+            try {
+                const response = await fetch("/api/ai-tutor/ask", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        topic: topic,
+                        question: question
+                    })
+                });
+
+                const data = await response.json();
+
+                loadingMessage.remove();
+
+                if (!response.ok) {
+                    addMessage(
+                        data.error || "Something went wrong.",
+                        "ai-message"
+                    );
+                    return;
+                }
+
+                const answer = addMessage(data.text, "ai-message");
+
+                // Display lecture-slide sources returned by the backend.
+                if (data.sources && data.sources.length > 0) {
+                    const sourcesTitle = document.createElement("p");
+                    sourcesTitle.textContent = "Lecture sources:";
+                    answer.appendChild(sourcesTitle);
+
+                    data.sources.forEach(function(source) {
+                        const link = document.createElement("a");
+
+                        link.href = source.url;
+                        link.target = "_blank";
+                        link.rel = "noopener noreferrer";
+                        link.textContent = source.label || "View lecture slide";
+                        link.className = "source-link";
+
+                        answer.appendChild(link);
+                    });
+                }
+
+            } catch (error) {
+                loadingMessage.remove();
+
+                addMessage(
+                    "Could not contact the AI Tutor. Please try again.",
+                    "ai-message"
+                );
+            } finally {
+                tutorBtn.disabled = false;
+                tutorBtn.textContent = "Ask";
+                tutorInput.focus();
+            }
+        });
+    </script>
+</body>
+</html>

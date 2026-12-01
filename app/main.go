@@ -72,6 +72,7 @@ func main() {
 		"templates/register.html",
 		"templates/board.html", // NEW
 		"templates/personal-board.html",
+		"templates/ai-tutor.html",
 	)
 
 	router.GET("/login", loginPageHandler)
@@ -87,6 +88,8 @@ func main() {
 	router.GET("/ws", WebSocketHandler(hub, pubKey, db))
 	router.GET("/api/personal-board", PersonalBoardDataHandler(pubKey, db))
     router.PUT("/api/personal-board", SavePersonalBoardHandler(pubKey, db))
+	router.GET("/ai-tutor", AITutorPageHandler(pubKey))
+	router.POST("/api/ai-tutor/ask", AITutorAskHandler(pubKey))
 	// Health check
 	router.GET("/health", func(c *gin.Context) {
 		var currentTime string
