@@ -175,6 +175,37 @@ Then run:
 docker compose down
 ```
 
+## Objective 4: AI Tutor (AI and Machine Learning)
+
+Our Objective 4 feature is an **AI tutor built into the live whiteboard**, powered by Google's Gemini API.
+
+### What it does
+- On the shared board, any student can pick a course topic and ask the AI tutor a question.
+- **The question and the answer are shared with everyone on the board in real time**, over the same WebSocket used for drawing, so the whole study group learns from each answer. This is how the feature connects to Objective 3.
+- The tutor also reads the text currently written on the board, so its hints match what the group is working on.
+- There is also a private **Ask AI Tutor** page (`/ai-tutor`) for questions a student doesn't want to share.
+
+### How it works: retrieval-augmented generation (RAG)
+- When the app starts, it downloads the CSE 312 syllabus and every lecture slide deck from cse312.com and splits the decks into individual slides (`app/syllabus.go`, `app/lectures.go`).
+- When a student asks about a topic, the server **retrieves only that topic's lecture slides**, labels each one, and sends them to Gemini with the question (`app/ai.go`).
+- Gemini must base its answer on those slides and **cite the slides it used**. The server turns the citations into links that open the exact slide. The links come from the server's own slide list, never from the AI's text, so the AI cannot invent a fake source or a malicious link.
+- A **Syllabus** topic answers questions about grading, exams and policies directly from the syllabus, and says so instead of guessing when the syllabus doesn't cover something.
+
+### Guardrails
+- The tutor gives hints and explanations, **not homework or project solutions**.
+- Each user can ask one question every 10 seconds, and questions are limited to 500 characters.
+- If Gemini is busy, the server retries and can switch to a backup model.
+- Answers are displayed as plain text (`textContent`), so AI output can never inject HTML.
+
+### Running it
+The AI tutor needs a free Gemini API key from https://aistudio.google.com/apikey. Add it to `.env`:
+
+    GEMINI_API_KEY=
+    GEMINI_MODEL=gemini-3.5-flash-lite
+    GEMINI_BACKUP_MODEL=gemini-3.8-flash
+
+Without a key, the rest of the app works normally, and the tutor replies that it is not configured.
+
 ## Deployment
 
 **Public Application URL:** https://live-officehours.duckdns.org
