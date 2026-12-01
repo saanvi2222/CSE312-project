@@ -311,6 +311,11 @@ func AITutorAskHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
 			return
 		}
 
+		if !strings.HasPrefix(c.ContentType(), "application/json") { // HTML forms on other sites can't send JSON (XSRF protection)
+			c.JSON(http.StatusUnsupportedMediaType, gin.H{"error": "Expected JSON."})
+			return
+		}
+
 		var request struct {
 			Topic    string `json:"topic"`
 			Question string `json:"question"`

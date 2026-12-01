@@ -103,19 +103,19 @@ func loginHandler(db *sql.DB, privKey *rsa.PrivateKey) gin.HandlerFunc {
 		}
 
 		// Set cookie with the signed JWT (24 hours = 86400 seconds)
+		c.SetSameSite(http.SameSiteLaxMode) // other websites can't send this cookie with their POST requests (XSRF)
 		c.SetCookie(
 			"token",     // name
 			signedToken, // value (the JWT)
 			24*60*60,    // maxAge in seconds
 			"/",         // path
 			"",          // domain (empty uses current host)
-			false,       // secure: set to true over HTTPS in production
+			isHTTPS(c),  // secure: only sent over HTTPS on the deployed site (still works on http://localhost)
 			true,        // httpOnly: true helps protect the JWT from JavaScript access (XSS)
 		)
 
 		c.JSON(http.StatusOK, gin.H{
 			"message":       "Login successful",
-			"token":         signedToken,
 			"Username":      username,
 			"role_selected": roleSelected,
 		})
@@ -199,6 +199,11 @@ func saveRoleHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req struct {
 			Role string `json:"role"`
+		}
+
+		if !isJSONRequest(c) { // HTML forms on other sites can't send application/json (XSRF protection)
+			c.JSON(http.StatusUnsupportedMediaType, gin.H{"error": "Expected JSON"})
+			return
 		}
 
 		if err := c.ShouldBindJSON(&req); err != nil {
@@ -301,11 +306,23 @@ func isValidPassword(pw string) bool {
 // logs out a user
 func logoutHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// Clear cookie if you use one (adjust cookie name, path, domain, and Secure flag to match login)
-		c.SetCookie("token", "", -1, "/", "", false, true)
+		// Clear the cookie with the same directives it was set with
+		c.SetSameSite(http.SameSiteLaxMode)
+		c.SetCookie("token", "", -1, "/", "", isHTTPS(c), true)
 
 		c.JSON(http.StatusOK, gin.H{
 			"message": "Logged out successfully",
 		})
 	}
+}
+
+// isHTTPS reports whether the browser reached us over HTTPS (nginx sets X-Forwarded-Proto).
+func isHTTPS(c *gin.Context) bool {
+	return c.GetHeader("X-Forwarded-Proto") == "https"
+}
+
+// isJSONRequest reports whether the request body is JSON. A form on another website can only send
+// form or plain-text bodies without a CORS preflight, so requiring JSON blocks cross-site requests.
+func isJSONRequest(c *gin.Context) bool {
+	return strings.HasPrefix(c.ContentType(), "application/json")
 }
