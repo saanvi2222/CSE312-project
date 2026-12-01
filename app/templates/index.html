@@ -17,6 +17,27 @@
             min-height: 100vh;
             display: flex;
         }
+        .role-hint {
+            background: rgba(46, 229, 197, 0.12);
+            border: 1px solid rgba(46, 229, 197, 0.45);
+            color: #2EE5C5;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.35;
+            padding: 8px 10px;
+            border-radius: 9px;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+
+        .role-hint[hidden] {
+            display: none;
+        }
+
+        .user-info.needs-role {
+            outline: 2px solid #2EE5C5;
+            background: rgba(46, 229, 197, 0.08);
+        }
 
         /* SIDEBAR */
         .sidebar {
@@ -252,6 +273,7 @@
             color: #14151F;
             box-shadow: 0 8px 28px rgba(0,0,0,0.18);
             max-width: 480px;
+            margin-top: 8px;
         }
 
         .feature-top {
@@ -519,6 +541,7 @@
             gap: 12px;
             flex-wrap: wrap;
             margin-top: 8px;
+            margin-bottom: 24px;
         }
 
         .btn-pill {
@@ -687,18 +710,19 @@
             <span>Ask AI Tutor</span>
         </a>
         <!-- Future items -->
-       <a href="/personal-board" class="nav-item">
+        <a href="/personal-board" class="nav-item">
             <span class="icon">➕</span>
             <span>Create Board</span>
         </a>
-       
-        
     </nav>
 
     <div class="sidebar-footer">
         {{ if .LoggedIn }}
+        <div id="roleHint" class="role-hint" hidden>
+            Click your profile below to select a role ↓
+        </div>
         <div class="user-info">
-           <div class="user-avatar" id="profileBtn" style="cursor: pointer;">👤</div>
+            <div class="user-avatar" id="profileBtn" style="cursor: pointer;">👤</div>
 
             <div class="user-meta">
                 <div class="user-name">{{ .Username }}</div>
@@ -839,11 +863,17 @@
             window.location.href = '/';
         }
     }
-    // Open and close profile dropdown
-    const profileBtn = document.getElementById('profileBtn');
+
+    const logoutBtn = document.getElementById('logoutBtn');
+    if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
+
     const profileDropdown = document.getElementById('profileDropdown');
-    if (profileBtn && profileDropdown) {
-        profileBtn.addEventListener('click', (event) => {
+    const profileToggle = document.getElementById('profileBtn') || document.querySelector('.user-info');
+    const roleHint = document.getElementById('roleHint');
+    const userInfoEl = document.querySelector('.user-info');
+
+    if (profileToggle && profileDropdown) {
+        profileToggle.addEventListener('click', (event) => {
             event.stopPropagation();
             profileDropdown.hidden = !profileDropdown.hidden;
         });
@@ -852,30 +882,33 @@
             event.stopPropagation();
         });
 
-        document.addEventListener('click', () => {
-            profileDropdown.hidden = true;
-        });
-    }
-
-    const logoutBtn = document.getElementById('logoutBtn');
-    if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
-
-    // Toggle profile dropdown when clicking user info
-    const userInfo = document.querySelector('.user-info');
-    const profileDropdown = document.getElementById('profileDropdown');
-
-    if (userInfo && profileDropdown) {
-        userInfo.addEventListener('click', (e) => {
-            e.stopPropagation();
-            profileDropdown.hidden = !profileDropdown.hidden;
-        });
-
-        document.addEventListener('click', (e) => {
-            if (!profileDropdown.contains(e.target) && !userInfo.contains(e.target)) {
+        document.addEventListener('click', (event) => {
+            if (
+                !profileDropdown.contains(event.target) &&
+                !profileToggle.contains(event.target) &&
+                (!roleHint || !roleHint.contains(event.target))
+            ) {
                 profileDropdown.hidden = true;
             }
         });
     }
+
+    if (roleHint && profileDropdown) {
+        roleHint.addEventListener('click', (event) => {
+            event.stopPropagation();
+            profileDropdown.hidden = false;
+        });
+    }
+
+    function syncRolePromptState() {
+        const textNow = (document.querySelector('.user-role')?.textContent || '').trim();
+        const hasRole = textNow !== '' && textNow !== 'No role selected';
+
+        if (roleHint) roleHint.hidden = hasRole;
+        if (userInfoEl) userInfoEl.classList.toggle('needs-role', !hasRole);
+    }
+
+    syncRolePromptState();
 
     // Role saving logic
     const saveRoleBtn = document.getElementById('saveRoleBtn');
@@ -888,6 +921,7 @@
 
             if (!role) {
                 roleStatus.textContent = 'Please select a role first.';
+                userRole.focus();
                 return;
             }
 
@@ -916,6 +950,7 @@
                 const badgeRole = document.querySelector('.role-badge');
                 if (sidebarRole) sidebarRole.textContent = label;
                 if (badgeRole) badgeRole.textContent = label;
+                syncRolePromptState();
             } catch (err) {
                 roleStatus.textContent = 'Could not reach the server. Please try again.';
             } finally {
@@ -929,7 +964,7 @@
     const hasSelectedRole = currentRoleText !== '' && currentRoleText !== 'No role selected';
     const params = new URLSearchParams(window.location.search);
 
-    if (!hasSelectedRole && params.get('roleRequired') === '1' && profileDropdown && roleStatus) {
+    if (!hasSelectedRole && (params.get('roleRequired') === '1' || params.get('chooseRole') === 'true') && profileDropdown && roleStatus) {
         profileDropdown.hidden = false;
         roleStatus.textContent = 'Please select Student or Teaching Assistant before joining the live board.';
     }
@@ -939,6 +974,7 @@
             const roleNow = (document.querySelector('.user-role')?.textContent || '').trim();
             if (roleNow === '' || roleNow === 'No role selected') {
                 e.preventDefault();
+                syncRolePromptState();
                 if (profileDropdown) {
                     profileDropdown.hidden = false;
                 }

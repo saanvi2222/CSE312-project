@@ -139,229 +139,7 @@ func BoardPageHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
 		c.HTML(http.StatusOK, "board.html", nil)
 	}
 }
-func PersonalBoardPageHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		username, ok := usernameFromRequest(c, pubKey)
-		if !ok {
-			c.Redirect(http.StatusFound, "/login")
-			return
-		}
 
-		c.HTML(http.StatusOK, "personal-board.html", nil)
-	}
-}
-func PersonalBoardDataHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		// Verify the user's login token.
-		username, ok := usernameFromRequest(c, pubKey)
-		if !ok {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Not logged in"})
-			return
-		}
-
-		// Find this user's database ID.
-		var userID int
-		err := db.QueryRow(
-			"SELECT id FROM users WHERE username = $1",
-			username,
-		).Scan(&userID)
-
-		if err != nil {
-			log.Println("Failed to find personal board owner:", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not find user"})
-			return
-		}
-
-		// Create a personal board if this is the user's first visit.
-		_, err = db.Exec(
-			`INSERT INTO personal_boards (user_id)
-			 VALUES ($1)
-			 ON CONFLICT (user_id) DO NOTHING`,
-			userID,
-		)
-
-		if err != nil {
-			log.Println("Failed to create personal board:", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not create board"})
-			return
-		}
-
-		// Load only this user's board.
-		var strokes []byte
-		var texts []byte
-
-		err = db.QueryRow(
-			`SELECT strokes, texts
-			 FROM personal_boards
-			 WHERE user_id = $1`,
-			userID,
-		).Scan(&strokes, &texts)
-
-		if err != nil {
-			log.Println("Failed to load personal board:", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not load board"})
-			return
-		}
-
-		c.Data(
-			http.StatusOK,
-			"application/json",
-			[]byte(`{"strokes":`+string(strokes)+`,"texts":`+string(texts)+`}`),
-		)
-	}
-}
-func SavePersonalBoardHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		// Verify the user's login token.
-		username, ok := usernameFromRequest(c, pubKey)
-		if !ok {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Not logged in"})
-			return
-		}
-
-		// Read the board data sent by the browser.
-		var request struct {
-			Strokes []json.RawMessage `json:"strokes"`
-			Texts   []json.RawMessage `json:"texts"`
-		}
-
-		if err := c.ShouldBindJSON(&request); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid board data"})
-			return
-		}
-
-		if request.Strokes == nil || request.Texts == nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Strokes and texts must be arrays"})
-			return
-		}
-
-		strokes, err := json.Marshal(request.Strokes)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid strokes"})
-			return
-		}
-
-		texts, err := json.Marshal(request.Texts)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid texts"})
-			return
-		}
-
-		// Find the database ID of the logged-in user.
-		var userID int
-		err = db.QueryRow(
-			"SELECT id FROM users WHERE username = $1",
-			username,
-		).Scan(&userID)
-
-		if err != nil {
-			log.Println("Failed to find personal board owner:", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not find user"})
-			return
-		}
-
-		// Create the board if it does not exist yet.
-		_, err = db.Exec(
-			`INSERT INTO personal_boards (user_id)
-			 VALUES ($1)
-			 ON CONFLICT (user_id) DO NOTHING`,
-			userID,
-		)
-
-		if err != nil {
-			log.Println("Failed to create personal board:", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not create board"})
-			return
-		}
-
-		// Save the data only to this user's board.
-		_, err = db.Exec(
-			`UPDATE personal_boards
-			 SET strokes = $1::jsonb,
-			     texts = $2::jsonb,
-			     updated_at = NOW()
-			 WHERE user_id = $3`,
-			string(strokes),
-			string(texts),
-			userID,
-		)
-
-		if err != nil {
-			log.Println("Failed to save personal board:", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not save board"})
-			return
-		}
-
-		c.JSON(http.StatusOK, gin.H{"message": "Personal board saved"})
-	}
-}
-
-// AITutorPageHandler displays the private AI Tutor page.
-func AITutorPageHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		// Only logged-in users can access this page.
-		_, loggedIn := usernameFromRequest(c, pubKey)
-		if !loggedIn {
-			c.Redirect(http.StatusSeeOther, "/login")
-			return
-		}
-
-		c.HTML(http.StatusOK, "ai-tutor.html", gin.H{})
-	}
-}
-
-// AITutorAskHandler handles private AI Tutor questions.
-func AITutorAskHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		username, loggedIn := usernameFromRequest(c, pubKey)
-		if !loggedIn {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Please log in first."})
-			return
-		}
-
-		var request struct {
-			Topic    string `json:"topic"`
-			Question string `json:"question"`
-		}
-
-		if err := c.ShouldBindJSON(&request); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request."})
-			return
-		}
-
-		request.Question = strings.TrimSpace(request.Question)
-		length := utf8.RuneCountInString(request.Question)
-
-		if length == 0 || length > maxQuestionLen || !IsValidTopic(request.Topic) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "Please enter a valid question and topic."})
-			return
-		}
-
-		if !aiLimiter.Allow(username) {
-			c.JSON(http.StatusTooManyRequests, gin.H{"error": "Please wait a few seconds before asking again."})
-			return
-		}
-
-		slides := SlidesForTopic(request.Topic)
-
-		answer, err := AskGemini(tutorPrompt(request.Topic, nil, slides), request.Question)
-		if err != nil {
-			log.Println("private tutor error:", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Sorry, the tutor couldn't answer right now."})
-			return
-		}
-
-		answer, sources := ResolveCitations(answer, slides)
-
-		c.JSON(http.StatusOK, AIChatMessage{
-			MessageType: "ai_answer",
-			Username:    username,
-			Topic:       request.Topic,
-			Text:        answer,
-			Sources:     sources,
-		})
-	}
-}
 func PersonalBoardPageHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if _, ok := usernameFromRequest(c, pubKey); !ok {
@@ -372,16 +150,15 @@ func PersonalBoardPageHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
 		c.HTML(http.StatusOK, "personal-board.html", nil)
 	}
 }
+
 func PersonalBoardDataHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// Verify the user's login token.
 		username, ok := usernameFromRequest(c, pubKey)
 		if !ok {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Not logged in"})
 			return
 		}
 
-		// Find this user's database ID.
 		var userID int
 		err := db.QueryRow(
 			"SELECT id FROM users WHERE username = $1",
@@ -394,7 +171,6 @@ func PersonalBoardDataHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 			return
 		}
 
-		// Create a personal board if this is the user's first visit.
 		_, err = db.Exec(
 			`INSERT INTO personal_boards (user_id)
 			 VALUES ($1)
@@ -408,7 +184,6 @@ func PersonalBoardDataHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 			return
 		}
 
-		// Load only this user's board.
 		var strokes []byte
 		var texts []byte
 
@@ -432,16 +207,15 @@ func PersonalBoardDataHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 		)
 	}
 }
+
 func SavePersonalBoardHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// Verify the user's login token.
 		username, ok := usernameFromRequest(c, pubKey)
 		if !ok {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Not logged in"})
 			return
 		}
 
-		// Read the board data sent by the browser.
 		var request struct {
 			Strokes []json.RawMessage `json:"strokes"`
 			Texts   []json.RawMessage `json:"texts"`
@@ -469,7 +243,6 @@ func SavePersonalBoardHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 			return
 		}
 
-		// Find the database ID of the logged-in user.
 		var userID int
 		err = db.QueryRow(
 			"SELECT id FROM users WHERE username = $1",
@@ -482,7 +255,6 @@ func SavePersonalBoardHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 			return
 		}
 
-		// Create the board if it does not exist yet.
 		_, err = db.Exec(
 			`INSERT INTO personal_boards (user_id)
 			 VALUES ($1)
@@ -496,7 +268,6 @@ func SavePersonalBoardHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 			return
 		}
 
-		// Save the data only to this user's board.
 		_, err = db.Exec(
 			`UPDATE personal_boards
 			 SET strokes = $1::jsonb,
@@ -521,7 +292,6 @@ func SavePersonalBoardHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 // AITutorPageHandler displays the private AI Tutor page.
 func AITutorPageHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// Only logged-in users can access this page.
 		_, loggedIn := usernameFromRequest(c, pubKey)
 		if !loggedIn {
 			c.Redirect(http.StatusSeeOther, "/login")
