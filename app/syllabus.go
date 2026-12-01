@@ -11,7 +11,10 @@ import (
 
 const syllabusURL = "https://cse312.com"
 
+const SyllabusTopic = "Syllabus" // questions about grading, exams, deadlines and course policies
+
 var Topics = []string{ //the topics students can pick on the board, from the cse312.com topic list
+	SyllabusTopic,
 	"HTTP and sockets",
 	"Forms and databases",
 	"Cookies",
