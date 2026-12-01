@@ -240,45 +240,16 @@ func saveRoleHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
 			return
 		}
 
-		// Get the user's current role and approval status.
-		var username string
-		var currentRole string
-		var taApproved bool
-
-		err = db.QueryRow(
-			"SELECT username, role, ta_approved FROM users WHERE id = $1",
-			userID,
-		).Scan(&username, &currentRole, &taApproved)
-
-		if err != nil {
-			fmt.Println("Failed to find user:", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not find user"})
-			return
-		}
-
-		// Do not remove approval from an already approved TA.
-		if req.Role == "ta" && currentRole == "ta" && taApproved {
-			c.JSON(http.StatusOK, gin.H{
-				"message": "TA role is already approved",
-				"role":    "ta",
-				"pending": false,
-			})
-			return
-		}
-
-		// Check whether this is a new TA request.
-		newTARequest := req.Role == "ta" && currentRole != "ta"
+		taApproved := req.Role == "ta"
 
 		_, err = db.Exec(
 			`UPDATE users
 			 SET role = $1,
-			     ta_approved = CASE
-			         WHEN $1 = 'ta' THEN ta_approved
-			         ELSE FALSE
-			     END,
+			     ta_approved = $2,
 			     role_selected = TRUE
-			 WHERE id = $2`,
+			 WHERE id = $3`,
 			req.Role,
+			taApproved,
 			userID,
 		)
 
@@ -287,32 +258,11 @@ func saveRoleHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not save role"})
 			return
 		}
-		// Generate a secure approval token and email it to the administrator.
-		if newTARequest {
-			approvalToken, err := createTAApprovalToken(db, userID)
-			if err != nil {
-				fmt.Println("Failed to create TA approval token:", err)
-				c.JSON(http.StatusInternalServerError, gin.H{
-					"error": "TA request saved, but approval link could not be created",
-				})
-				return
-			}
-
-			if err := sendTARequestEmail(username, approvalToken); err != nil {
-				fmt.Println("Failed to send TA request email:", err)
-				c.JSON(http.StatusOK, gin.H{
-					"message": "TA request saved, but email notification failed",
-					"role":    "ta",
-					"pending": true,
-				})
-				return
-			}
-		}
 
 		c.JSON(http.StatusOK, gin.H{
 			"message": "Role saved successfully",
 			"role":    req.Role,
-			"pending": req.Role == "ta" && !taApproved,
+			"pending": false,
 		})
 	}
 }

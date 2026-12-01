@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -96,6 +95,7 @@
             margin-top: auto;
             padding-top: 20px;
             border-top: 1px solid rgba(255,255,255,0.07);
+            position: relative;
         }
 
         .user-info {
@@ -104,6 +104,11 @@
             gap: 12px;
             padding: 10px 8px;
             border-radius: 10px;
+            cursor: pointer;
+        }
+
+        .user-info:hover {
+            background: rgba(255,255,255,0.05);
         }
 
         .user-avatar {
@@ -818,8 +823,6 @@
             </div>
 
             <ul class="todo-list" id="todoList"></ul>
-
-            
         </aside>
 
     </div>
@@ -857,6 +860,23 @@
     const logoutBtn = document.getElementById('logoutBtn');
     if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
 
+    // Toggle profile dropdown when clicking user info
+    const userInfo = document.querySelector('.user-info');
+    const profileDropdown = document.getElementById('profileDropdown');
+
+    if (userInfo && profileDropdown) {
+        userInfo.addEventListener('click', (e) => {
+            e.stopPropagation();
+            profileDropdown.hidden = !profileDropdown.hidden;
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!profileDropdown.contains(e.target) && !userInfo.contains(e.target)) {
+                profileDropdown.hidden = true;
+            }
+        });
+    }
+
     // Role saving logic
     const saveRoleBtn = document.getElementById('saveRoleBtn');
     const userRole = document.getElementById('userRole');
@@ -889,9 +909,13 @@
                     return;
                 }
 
-                roleStatus.textContent = data.pending
-                    ? 'TA request submitted! Waiting for professor approval.'
-                    : 'Student role saved successfully!';
+                const label = role === 'ta' ? 'TA' : 'Student';
+                roleStatus.textContent = `${label} role saved successfully!`;
+
+                const sidebarRole = document.querySelector('.user-role');
+                const badgeRole = document.querySelector('.role-badge');
+                if (sidebarRole) sidebarRole.textContent = label;
+                if (badgeRole) badgeRole.textContent = label;
             } catch (err) {
                 roleStatus.textContent = 'Could not reach the server. Please try again.';
             } finally {
@@ -899,6 +923,31 @@
             }
         });
     }
+
+    // Block navigating to /board if role hasn't been selected yet
+    const currentRoleText = (document.querySelector('.user-role')?.textContent || '').trim();
+    const hasSelectedRole = currentRoleText !== '' && currentRoleText !== 'No role selected';
+    const params = new URLSearchParams(window.location.search);
+
+    if (!hasSelectedRole && params.get('roleRequired') === '1' && profileDropdown && roleStatus) {
+        profileDropdown.hidden = false;
+        roleStatus.textContent = 'Please select Student or Teaching Assistant before joining the live board.';
+    }
+
+    document.querySelectorAll('a[href="/board"]').forEach((link) => {
+        link.addEventListener('click', (e) => {
+            const roleNow = (document.querySelector('.user-role')?.textContent || '').trim();
+            if (roleNow === '' || roleNow === 'No role selected') {
+                e.preventDefault();
+                if (profileDropdown) {
+                    profileDropdown.hidden = false;
+                }
+                if (roleStatus) {
+                    roleStatus.textContent = 'Select a role first to join the live session.';
+                }
+            }
+        });
+    });
 
     // TO-DO LIST LOGIC
     const todoInput = document.getElementById('newTodoInput');
@@ -922,7 +971,7 @@
 
     // Display all tasks
     function renderTodos() {
-        todoList.innerHTML = '';
+        todoList.replaceChildren();
 
         if (todos.length === 0) {
             const emptyMessage = document.createElement('li');

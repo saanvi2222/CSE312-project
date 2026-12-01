@@ -48,7 +48,6 @@ func main() {
 	}
 
 	fmt.Println("Successfully connected to PostgreSQL!")
-	
 
 	publicKeyURL := os.Getenv("AUTH_PUBLIC_KEY_URL")
 	if publicKeyURL == "" {
@@ -83,11 +82,11 @@ func main() {
 	LoadSyllabus() // Objective 4: course text for the AI tutor
 	LoadLectures() // Objective 4: lecture slides the tutor answers from and cites
 	hub := NewHub()
-	router.GET("/board", BoardPageHandler(pubKey))
+	router.GET("/board", BoardPageHandler(pubKey, db))
 	router.GET("/personal-board", PersonalBoardPageHandler(pubKey))
 	router.GET("/ws", WebSocketHandler(hub, pubKey, db))
 	router.GET("/api/personal-board", PersonalBoardDataHandler(pubKey, db))
-    router.PUT("/api/personal-board", SavePersonalBoardHandler(pubKey, db))
+	router.PUT("/api/personal-board", SavePersonalBoardHandler(pubKey, db))
 	router.GET("/ai-tutor", AITutorPageHandler(pubKey))
 	router.POST("/api/ai-tutor/ask", AITutorAskHandler(pubKey))
 	// Health check

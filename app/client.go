@@ -185,13 +185,13 @@ func (c *Client) ReadPump(hub *Hub) { // reads messages from this browser and ac
 			if length == 0 || length > 400 {
 				continue
 			}
-			hub.Broadcast(ChatMessage{
+			hub.AddChat(ChatMessage{
 				MessageType: "chat",
 				Username:    c.Username,
 				Role:        c.Role,
 				Text:        content,
 				Timestamp:   time.Now().Format("15:04"),
-			}, "")
+			})
 
 		case "ai_question": // Objective 4: AI tutor
 			question := strings.TrimSpace(msg.Text)

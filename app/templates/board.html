@@ -356,6 +356,8 @@
                 fillTopics(data.topics || []);
                 document.getElementById("tutorLog").replaceChildren();
                 (data.aiChat || []).forEach(m => appendTutor(m));
+                document.getElementById("chatLog").replaceChildren();
+                (data.chats || []).forEach(m => appendChat(m));
                 break;
             case "drawing":
                 addStroke(data);

@@ -15,6 +15,7 @@ const (
 	MaxTexts    = 2000  // cap the number of text boxes
 	MaxQueue    = 50
 	MaxAIChat   = 50 // keep the last 50 tutor questions and answers
+	MaxChats    = 200
 )
 
 type Hub struct {
@@ -25,6 +26,7 @@ type Hub struct {
 	Queue    []QueueEntry
 	Admitted string          // username of student currently admitted to draw
 	AIChat   []AIChatMessage // recent AI tutor questions and answers
+	Chats    []ChatMessage
 }
 
 func NewHub() *Hub {
@@ -53,6 +55,8 @@ func (h *Hub) Register(client *Client) {
 	admitted := h.Admitted
 	aiChat := make([]AIChatMessage, len(h.AIChat))
 	copy(aiChat, h.AIChat)
+	chats := make([]ChatMessage, len(h.Chats))
+	copy(chats, h.Chats)
 	h.Mu.Unlock()
 
 	client.SendJSON(WelcomeMessage{
@@ -66,6 +70,7 @@ func (h *Hub) Register(client *Client) {
 		Strokes:     history,
 		Texts:       texts,
 		AIChat:      aiChat,
+		Chats:       chats,
 		Topics:      Topics,
 	})
 	h.BroadcastActiveUsers()
@@ -249,6 +254,16 @@ func (h *Hub) AddAIChat(msg AIChatMessage) { // saves a tutor message and sends 
 	h.AIChat = append(h.AIChat, msg)
 	if len(h.AIChat) > MaxAIChat {
 		h.AIChat = h.AIChat[len(h.AIChat)-MaxAIChat:] // drop the oldest
+	}
+	h.Mu.Unlock()
+	h.Broadcast(msg, "")
+}
+
+func (h *Hub) AddChat(msg ChatMessage) {
+	h.Mu.Lock()
+	h.Chats = append(h.Chats, msg)
+	if len(h.Chats) > MaxChats {
+		h.Chats = h.Chats[len(h.Chats)-MaxChats:]
 	}
 	h.Mu.Unlock()
 	h.Broadcast(msg, "")

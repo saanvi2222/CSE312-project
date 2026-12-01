@@ -47,6 +47,7 @@ type InitStrokesMessage struct { // sends the whole board to someone who just jo
 	Strokes     []DrawingMessage `json:"strokes"`
 	Texts       []TextMessage    `json:"texts"`
 	AIChat      []AIChatMessage  `json:"aiChat"`
+	Chats       []ChatMessage    `json:"chats"`
 	Topics      []string         `json:"topics"`
 }
 
@@ -119,4 +120,9 @@ type AIChatMessage struct { // a question to the AI tutor ("ai_question") or its
 	Text        string     `json:"text"`
 	IsError     bool       `json:"isError,omitempty"`
 	Sources     []SlideRef `json:"sources,omitempty"` // slides the tutor cited, with links
+}
+
+type InitChatMessage struct {
+	MessageType string        `json:"messageType"`
+	Messages    []ChatMessage `json:"messages"`
 }
