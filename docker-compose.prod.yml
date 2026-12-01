@@ -1,0 +1,21 @@
+# Production overrides for the deployed server ONLY.
+# Run with:  docker compose -f docker-compose.yaml -f docker-compose.prod.yml up -d --build
+# Local development and grading still use plain "docker compose up" on port 8080.
+services:
+  nginx:
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/prod.conf:/etc/nginx/conf.d/default.conf:ro # HTTPS config instead of default.conf
+      - /etc/letsencrypt:/etc/letsencrypt:ro                # certificates from Certbot (stay on the server, never in git)
+    restart: unless-stopped
+
+  app:
+    restart: unless-stopped
+
+  auth:
+    restart: unless-stopped
+
+  db:
+    restart: unless-stopped

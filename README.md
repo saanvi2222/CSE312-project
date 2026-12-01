@@ -190,3 +190,11 @@ The production deployment will include:
 - Secure handling of API keys, database credentials, and private authentication keys.
 
 The application will continue to support local execution through Docker Compose at `http://localhost:8080`.
+
+## Deployment
+
+Live app: https://live-officehours.duckdns.org
+
+- Locally (for grading): `docker compose up` → http://localhost:8080
+- On the server: `docker compose -f docker-compose.yaml -f docker-compose.prod.yml up -d --build`
+- HTTPS uses a free Let's Encrypt certificate from Certbot. The certificate and its private key stay on the server in `/etc/letsencrypt` and are never committed. `nginx/prod.conf` redirects all HTTP (port 80) requests to the same path on HTTPS (port 443).
