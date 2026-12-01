@@ -14,6 +14,7 @@ const (
 	MaxStrokes  = 50000 // cap the history
 	MaxTexts    = 2000  // cap the number of text boxes
 	MaxQueue    = 50
+	MaxAIChat   = 50 // keep the last 50 tutor questions and answers
 )
 
 type Hub struct {
@@ -22,7 +23,8 @@ type Hub struct {
 	Strokes  []DrawingMessage
 	Texts    []TextMessage // every piece of text on the board
 	Queue    []QueueEntry
-	Admitted string // username of student currently admitted to draw
+	Admitted string          // username of student currently admitted to draw
+	AIChat   []AIChatMessage // recent AI tutor questions and answers
 }
 
 func NewHub() *Hub {
@@ -49,6 +51,8 @@ func (h *Hub) Register(client *Client) {
 	texts := make([]TextMessage, len(h.Texts))
 	copy(texts, h.Texts)
 	admitted := h.Admitted
+	aiChat := make([]AIChatMessage, len(h.AIChat))
+	copy(aiChat, h.AIChat)
 	h.Mu.Unlock()
 
 	client.SendJSON(WelcomeMessage{
@@ -61,6 +65,8 @@ func (h *Hub) Register(client *Client) {
 		MessageType: "init_strokes",
 		Strokes:     history,
 		Texts:       texts,
+		AIChat:      aiChat,
+		Topics:      Topics,
 	})
 	h.BroadcastActiveUsers()
 	h.BroadcastQueueState()
@@ -236,6 +242,38 @@ func (h *Hub) BroadcastQueueState() {
 		Queue:       qCopy,
 		Admitted:    admitted,
 	}, "")
+}
+
+func (h *Hub) AddAIChat(msg AIChatMessage) { // saves a tutor message and sends it to everyone on the board
+	h.Mu.Lock()
+	h.AIChat = append(h.AIChat, msg)
+	if len(h.AIChat) > MaxAIChat {
+		h.AIChat = h.AIChat[len(h.AIChat)-MaxAIChat:] // drop the oldest
+	}
+	h.Mu.Unlock()
+	h.Broadcast(msg, "")
+}
+
+func (h *Hub) SendTo(socketID string, msg any) { // sends to one client, only if it is still connected
+	payload, err := json.Marshal(msg)
+	if err != nil {
+		return
+	}
+	h.Mu.RLock()
+	defer h.Mu.RUnlock()
+	if client, ok := h.Clients[socketID]; ok {
+		client.Enqueue(payload)
+	}
+}
+
+func (h *Hub) BoardTexts() []string { // the words currently on the board, so the tutor knows what the group is working on
+	h.Mu.RLock()
+	defer h.Mu.RUnlock()
+	texts := []string{}
+	for i := len(h.Texts) - 1; i >= 0 && len(texts) < 30; i-- { // the 30 most recent
+		texts = append(texts, h.Texts[i].Text)
+	}
+	return texts
 }
 
 func textNear(t TextMessage, x, y, radius float64) bool {

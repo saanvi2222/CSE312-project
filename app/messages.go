@@ -14,6 +14,7 @@ type IncomingMessage struct { // anything a browser sends us
 	Size        float64 `json:"size"`
 	Question    string  `json:"question"`
 	TargetUser  string  `json:"targetUser"`
+	Topic       string  `json:"topic"`
 }
 
 type WelcomeMessage struct { // tells a new client what name and role the server gave it
@@ -45,6 +46,8 @@ type InitStrokesMessage struct { // sends the whole board to someone who just jo
 	MessageType string           `json:"messageType"`
 	Strokes     []DrawingMessage `json:"strokes"`
 	Texts       []TextMessage    `json:"texts"`
+	AIChat      []AIChatMessage  `json:"aiChat"`
+	Topics      []string         `json:"topics"`
 }
 
 type ActiveUser struct {
@@ -107,4 +110,13 @@ type QueueStateMessage struct {
 type NoticeMessage struct {
 	MessageType string `json:"messageType"`
 	Text        string `json:"text"`
+}
+
+type AIChatMessage struct { // a question to the AI tutor ("ai_question") or its answer ("ai_answer"); everyone on the board sees both
+	MessageType string     `json:"messageType"`
+	Username    string     `json:"username"` // who asked
+	Topic       string     `json:"topic"`
+	Text        string     `json:"text"`
+	IsError     bool       `json:"isError,omitempty"`
+	Sources     []SlideRef `json:"sources,omitempty"` // slides the tutor cited, with links
 }
