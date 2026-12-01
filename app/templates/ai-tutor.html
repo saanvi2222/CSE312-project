@@ -113,160 +113,161 @@
 </head>
 
 <body>
-    <main class="page">
-        <h1>✨ Ask AI Tutor</h1>
+<main class="page">
+    <h1>✨ Ask AI Tutor</h1>
 
-        <p class="description">
-            Ask questions about CSE 312 and get guidance based on the course lectures.
-        </p>
+    <p class="description">
+        Ask questions about CSE 312 and get guidance based on the course lectures.
+    </p>
 
-        <section class="tutor-box">
-            <label for="tutorTopic">Choose a course topic</label>
-            <br><br>
+    <section class="tutor-box">
+        <label for="tutorTopic">Choose a course topic</label>
+        <br><br>
 
-            <select id="tutorTopic">
-                <option value="">Select a topic</option>
-                <option value="HTTP and sockets">HTTP and sockets</option>
-                <option value="Forms and databases">Forms and databases</option>
-                <option value="Cookies">Cookies</option>
-                <option value="Docker">Docker</option>
-                <option value="Concurrency">Concurrency</option>
-                <option value="Authentication">Authentication</option>
-                <option value="XSRF and CORS">XSRF and CORS</option>
-                <option value="OAuth">OAuth</option>
-                <option value="File uploads">File uploads</option>
-                <option value="Video streaming">Video streaming</option>
-                <option value="WebSockets">WebSockets</option>
-                <option value="WebRTC">WebRTC</option>
-                <option value="Deployment">Deployment</option>
-                <option value="JWTs">JWTs</option>
-                <option value="DoS attacks">DoS attacks</option>
-                <option value="Encryption and TLS">Encryption and TLS</option>
-            </select>
+        <select id="tutorTopic">
+            <option value="">Select a topic</option>
+            <option value="Syllabus">Syllabus (grading, exams, deadlines, policies)</option>
+            <option value="HTTP and sockets">HTTP and sockets</option>
+            <option value="Forms and databases">Forms and databases</option>
+            <option value="Cookies">Cookies</option>
+            <option value="Docker">Docker</option>
+            <option value="Concurrency">Concurrency</option>
+            <option value="Authentication">Authentication</option>
+            <option value="XSRF and CORS">XSRF and CORS</option>
+            <option value="OAuth">OAuth</option>
+            <option value="File uploads">File uploads</option>
+            <option value="Video streaming">Video streaming</option>
+            <option value="WebSockets">WebSockets</option>
+            <option value="WebRTC">WebRTC</option>
+            <option value="Deployment">Deployment</option>
+            <option value="JWTs">JWTs</option>
+            <option value="DoS attacks">DoS attacks</option>
+            <option value="Encryption and TLS">Encryption and TLS</option>
+        </select>
 
-            <div id="conversation">
-                <div class="message ai-message">
-                    Hi! I'm your CSE 312 AI Tutor. Choose a topic and ask me a question.
-                </div>
+        <div id="conversation">
+            <div class="message ai-message">
+                Hi! I'm your CSE 312 AI Tutor. Choose a topic and ask me a question.
             </div>
+        </div>
 
-            <form class="question-form" id="tutorForm">
-                <input
+        <form class="question-form" id="tutorForm">
+            <input
                     id="tutorInput"
                     type="text"
                     maxlength="500"
                     placeholder="Ask a question..."
                     required
-                >
-                <button type="submit" id="tutorBtn">Ask</button>
-            </form>
-        </section>
-    </main>
+            >
+            <button type="submit" id="tutorBtn">Ask</button>
+        </form>
+    </section>
+</main>
 
-    <script>
-        const tutorForm = document.getElementById("tutorForm");
-        const tutorInput = document.getElementById("tutorInput");
-        const tutorTopic = document.getElementById("tutorTopic");
-        const tutorBtn = document.getElementById("tutorBtn");
-        const conversation = document.getElementById("conversation");
+<script>
+    const tutorForm = document.getElementById("tutorForm");
+    const tutorInput = document.getElementById("tutorInput");
+    const tutorTopic = document.getElementById("tutorTopic");
+    const tutorBtn = document.getElementById("tutorBtn");
+    const conversation = document.getElementById("conversation");
 
-        // Adds a message to the conversation.
-        function addMessage(text, className) {
-            const message = document.createElement("div");
-            message.className = "message " + className;
-            message.textContent = text;
+    // Adds a message to the conversation.
+    function addMessage(text, className) {
+        const message = document.createElement("div");
+        message.className = "message " + className;
+        message.textContent = text;
 
-            conversation.appendChild(message);
-            conversation.scrollTop = conversation.scrollHeight;
+        conversation.appendChild(message);
+        conversation.scrollTop = conversation.scrollHeight;
 
-            return message;
+        return message;
+    }
+
+    // Sends the question privately to the backend.
+    tutorForm.addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const question = tutorInput.value.trim();
+        const topic = tutorTopic.value;
+
+        if (!topic) {
+            addMessage("Please select a course topic first.", "ai-message");
+            return;
         }
 
-        // Sends the question privately to the backend.
-        tutorForm.addEventListener("submit", async function(event) {
-            event.preventDefault();
+        if (!question) {
+            return;
+        }
 
-            const question = tutorInput.value.trim();
-            const topic = tutorTopic.value;
+        addMessage(question, "user-message");
 
-            if (!topic) {
-                addMessage("Please select a course topic first.", "ai-message");
-                return;
-            }
+        tutorInput.value = "";
+        tutorBtn.disabled = true;
+        tutorBtn.textContent = "Thinking...";
 
-            if (!question) {
-                return;
-            }
+        const loadingMessage = addMessage(
+            "Your tutor is thinking...",
+            "ai-message"
+        );
 
-            addMessage(question, "user-message");
+        try {
+            const response = await fetch("/api/ai-tutor/ask", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    topic: topic,
+                    question: question
+                })
+            });
 
-            tutorInput.value = "";
-            tutorBtn.disabled = true;
-            tutorBtn.textContent = "Thinking...";
+            const data = await response.json();
 
-            const loadingMessage = addMessage(
-                "Your tutor is thinking...",
-                "ai-message"
-            );
+            loadingMessage.remove();
 
-            try {
-                const response = await fetch("/api/ai-tutor/ask", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        topic: topic,
-                        question: question
-                    })
-                });
-
-                const data = await response.json();
-
-                loadingMessage.remove();
-
-                if (!response.ok) {
-                    addMessage(
-                        data.error || "Something went wrong.",
-                        "ai-message"
-                    );
-                    return;
-                }
-
-                const answer = addMessage(data.text, "ai-message");
-
-                // Display lecture-slide sources returned by the backend.
-                if (data.sources && data.sources.length > 0) {
-                    const sourcesTitle = document.createElement("p");
-                    sourcesTitle.textContent = "Lecture sources:";
-                    answer.appendChild(sourcesTitle);
-
-                    data.sources.forEach(function(source) {
-                        const link = document.createElement("a");
-
-                        link.href = source.url;
-                        link.target = "_blank";
-                        link.rel = "noopener noreferrer";
-                        link.textContent = source.label || "View lecture slide";
-                        link.className = "source-link";
-
-                        answer.appendChild(link);
-                    });
-                }
-
-            } catch (error) {
-                loadingMessage.remove();
-
+            if (!response.ok) {
                 addMessage(
-                    "Could not contact the AI Tutor. Please try again.",
+                    data.error || "Something went wrong.",
                     "ai-message"
                 );
-            } finally {
-                tutorBtn.disabled = false;
-                tutorBtn.textContent = "Ask";
-                tutorInput.focus();
+                return;
             }
-        });
-    </script>
+
+            const answer = addMessage(data.text, "ai-message");
+
+            // Display lecture-slide sources returned by the backend.
+            if (data.sources && data.sources.length > 0) {
+                const sourcesTitle = document.createElement("p");
+                sourcesTitle.textContent = "Lecture sources:";
+                answer.appendChild(sourcesTitle);
+
+                data.sources.forEach(function(source) {
+                    const link = document.createElement("a");
+
+                    link.href = source.url;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+                    link.textContent = source.label || "View lecture slide";
+                    link.className = "source-link";
+
+                    answer.appendChild(link);
+                });
+            }
+
+        } catch (error) {
+            loadingMessage.remove();
+
+            addMessage(
+                "Could not contact the AI Tutor. Please try again.",
+                "ai-message"
+            );
+        } finally {
+            tutorBtn.disabled = false;
+            tutorBtn.textContent = "Ask";
+            tutorInput.focus();
+        }
+    });
+</script>
 </body>
 </html>
