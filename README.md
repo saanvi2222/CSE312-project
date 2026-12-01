@@ -63,8 +63,7 @@ Open `.env` and configure the values:
 | `GEMINI_API_KEY` | API key for AI tutoring |
 | `GEMINI_MODEL` | Gemini model used by the application |
 | `GEMINI_BACKUP_MODEL` | Optional backup Gemini model |
-| `RESEND_API_KEY` | API key for email functionality |
-| `TA_APPROVAL_EMAIL` | Email address used for TA approval notifications |
+| `WS_ALLOWED_ORIGINS` | Comma-separated exact origins allowed to open the shared-board WebSocket (defaults to `http://localhost:8080`) |
 
 #### Gemini API Key Requirement
 
@@ -76,16 +75,6 @@ The AI Tutor features use Google's Gemini API. You must obtain your own Gemini A
 4. Copy the key into the `GEMINI_API_KEY` variable in your local `.env` file.
 
 A Gemini API key is required to use the AI-powered tutoring functionality.
-
-#### Resend API Key Requirement
-
-The application also uses Resend for email functionality.
-
-1. Visit https://resend.com/api-keys.
-2. Create a Resend API key.
-3. Add it to the `RESEND_API_KEY` variable in your `.env` file.
-
-Configure `TA_APPROVAL_EMAIL` with the email address that should receive TA approval notifications.
 
 **Important:** Never commit your `.env` file or API keys to GitHub. The `.env` file is excluded through `.gitignore`. Only `.env.example` is committed.
 
@@ -224,7 +213,7 @@ The application is deployed on a DigitalOcean server (Ubuntu) and served over HT
 - **Locally (used for grading):** `docker compose up`, then open http://localhost:8080
 - **On the server:** `docker compose -f docker-compose.yaml -f docker-compose.prod.yml up -d --build`
 
-`docker-compose.prod.yml` only changes Nginx for production (ports 80 and 443, the HTTPS config and the certificates), so local development is unchanged.
+`docker-compose.prod.yml` overrides Nginx for production (ports 80 and 443, the HTTPS config and certificates) and sets the production WebSocket origin. Local development keeps the `http://localhost:8080` origin.
 
 ---
 

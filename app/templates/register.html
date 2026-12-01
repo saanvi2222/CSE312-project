@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+    <meta name="xsrf-token" content="{{ .XSRFToken }}">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Create Account — Office Hours Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -378,7 +379,10 @@
       try {
         const res = await fetch('/register', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-XSRF-Token': document.querySelector('meta[name="xsrf-token"]')?.content || ''
+          },
           credentials: 'same-origin',
           body: JSON.stringify({ username, password })
         });

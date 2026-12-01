@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
+    <meta name="xsrf-token" content="{{ .XSRFToken }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Workspace — Home</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -863,12 +864,23 @@
 <script>
     async function handleLogout() {
         try {
-            await fetch('/logout', {
+            const response = await fetch('/logout', {
                 method: 'POST',
-                credentials: 'same-origin'
+                credentials: 'same-origin',
+                headers: {
+                    'X-XSRF-Token': document.querySelector('meta[name="xsrf-token"]')?.content || ''
+                }
             });
-        } finally {
+
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                alert(data.error || 'Could not log out. Please refresh and try again.');
+                return;
+            }
+
             window.location.href = '/';
+        } catch (error) {
+            alert('Could not reach the server. Please try again.');
         }
     }
 
@@ -939,7 +951,10 @@
             try {
                 const res = await fetch('/api/role', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-XSRF-Token': document.querySelector('meta[name="xsrf-token"]')?.content || ''
+                    },
                     credentials: 'same-origin',
                     body: JSON.stringify({ role })
                 });

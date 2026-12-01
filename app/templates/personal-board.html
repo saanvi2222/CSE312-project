@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="xsrf-token" content="{{ .XSRFToken }}">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Personal Whiteboard — Office Hours Studio</title>
 
@@ -235,7 +236,8 @@
                 method: "PUT",
                 credentials: "same-origin",
                 headers: {
-                    "Content-Type": "application/json"
+                    "Content-Type": "application/json",
+                    "X-XSRF-Token": document.querySelector('meta[name="xsrf-token"]')?.content || ''
                 },
                 body: JSON.stringify({
                     strokes: strokes,

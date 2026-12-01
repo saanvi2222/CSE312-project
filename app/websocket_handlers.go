@@ -6,8 +6,10 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"unicode/utf8"
 
@@ -15,9 +17,36 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+// Check whether the request's Origin is explicitly allowed.
+func isAllowedWebSocketOrigin(origin string) bool {
+	if origin == "" {
+		return false
+	}
+
+	allowedOrigins := strings.Split(os.Getenv("WS_ALLOWED_ORIGINS"), ",")
+	for _, allowed := range allowedOrigins {
+		allowed = strings.TrimSpace(allowed)
+		if allowed != "" && origin == allowed {
+			return true // exact scheme + host + port match
+		}
+	}
+	return false
+}
+
+func hasAllowedWebSocketOrigin(r *http.Request) bool {
+	origins := r.Header.Values("Origin")
+	if len(origins) != 1 {
+		return false
+	}
+	return isAllowedWebSocketOrigin(origins[0])
+}
+
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
+	CheckOrigin: func(r *http.Request) bool {
+		return hasAllowedWebSocketOrigin(r)
+	},
 }
 
 func GenerateRandomSocketID() string {
@@ -57,6 +86,11 @@ func resolveActiveRole(role string, roleSelected bool, taApproved bool) (string,
 
 func WebSocketHandler(hub *Hub, pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// Reject unauthorized origins before authentication or WebSocket upgrade.
+		if !hasAllowedWebSocketOrigin(c.Request) {
+			c.AbortWithStatus(http.StatusForbidden)
+			return
+		}
 		username, ok := usernameFromRequest(c, pubKey)
 		if !ok {
 			c.AbortWithStatus(http.StatusUnauthorized)
@@ -114,16 +148,17 @@ func BoardPageHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
+		var userID int64
 		var role string
 		var roleSelected bool
 		var taApproved bool
 
 		err := db.QueryRow(
-			`SELECT role, role_selected, ta_approved
+			`SELECT id, role, role_selected, ta_approved
 			 FROM users
 			 WHERE username = $1`,
 			username,
-		).Scan(&role, &roleSelected, &taApproved)
+		).Scan(&userID, &role, &roleSelected, &taApproved)
 
 		if err != nil {
 			log.Println("Failed to retrieve user role for /board:", err)
@@ -136,18 +171,33 @@ func BoardPageHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		c.HTML(http.StatusOK, "board.html", nil)
+		xsrfToken, err := ensureXSRFSession(db, c, &userID)
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Could not initialize security session")
+			return
+		}
+		c.HTML(http.StatusOK, "board.html", gin.H{"XSRFToken": xsrfToken})
 	}
 }
 
-func PersonalBoardPageHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
+func PersonalBoardPageHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if _, ok := usernameFromRequest(c, pubKey); !ok {
+		username, ok := usernameFromRequest(c, pubKey)
+		if !ok {
 			c.Redirect(http.StatusFound, "/login")
 			return
 		}
-
-		c.HTML(http.StatusOK, "personal-board.html", nil)
+		var userID int64
+		if err := db.QueryRow(`SELECT id FROM users WHERE username = $1`, username).Scan(&userID); err != nil {
+			c.String(http.StatusInternalServerError, "Could not load your account")
+			return
+		}
+		xsrfToken, err := ensureXSRFSession(db, c, &userID)
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Could not initialize security session")
+			return
+		}
+		c.HTML(http.StatusOK, "personal-board.html", gin.H{"XSRFToken": xsrfToken})
 	}
 }
 
@@ -171,19 +221,6 @@ func PersonalBoardDataHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 			return
 		}
 
-		_, err = db.Exec(
-			`INSERT INTO personal_boards (user_id)
-			 VALUES ($1)
-			 ON CONFLICT (user_id) DO NOTHING`,
-			userID,
-		)
-
-		if err != nil {
-			log.Println("Failed to create personal board:", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not create board"})
-			return
-		}
-
 		var strokes []byte
 		var texts []byte
 
@@ -194,6 +231,10 @@ func PersonalBoardDataHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 			userID,
 		).Scan(&strokes, &texts)
 
+		if errors.Is(err, sql.ErrNoRows) {
+			c.Data(http.StatusOK, "application/json", []byte(`{"strokes":[],"texts":[]}`))
+			return
+		}
 		if err != nil {
 			log.Println("Failed to load personal board:", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not load board"})
@@ -255,6 +296,12 @@ func SavePersonalBoardHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 			return
 		}
 
+		userID64 := int64(userID)
+		if !verifyXSRFRequest(db, c, &userID64) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Invalid or missing XSRF token"})
+			return
+		}
+
 		_, err = db.Exec(
 			`INSERT INTO personal_boards (user_id)
 			 VALUES ($1)
@@ -290,28 +337,46 @@ func SavePersonalBoardHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc
 }
 
 // AITutorPageHandler displays the private AI Tutor page.
-func AITutorPageHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
+func AITutorPageHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		_, loggedIn := usernameFromRequest(c, pubKey)
+		username, loggedIn := usernameFromRequest(c, pubKey)
 		if !loggedIn {
 			c.Redirect(http.StatusSeeOther, "/login")
 			return
 		}
-
-		c.HTML(http.StatusOK, "ai-tutor.html", gin.H{})
+		var userID int64
+		if err := db.QueryRow(`SELECT id FROM users WHERE username = $1`, username).Scan(&userID); err != nil {
+			c.String(http.StatusInternalServerError, "Could not load your account")
+			return
+		}
+		xsrfToken, err := ensureXSRFSession(db, c, &userID)
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Could not initialize security session")
+			return
+		}
+		c.HTML(http.StatusOK, "ai-tutor.html", gin.H{"XSRFToken": xsrfToken})
 	}
 }
 
 // AITutorAskHandler handles private AI Tutor questions.
-func AITutorAskHandler(pubKey *rsa.PublicKey) gin.HandlerFunc {
+func AITutorAskHandler(pubKey *rsa.PublicKey, db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		username, loggedIn := usernameFromRequest(c, pubKey)
 		if !loggedIn {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Please log in first."})
 			return
 		}
+		var userID int64
+		if err := db.QueryRow(`SELECT id FROM users WHERE username = $1`, username).Scan(&userID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not find user"})
+			return
+		}
+		if !verifyXSRFRequest(db, c, &userID) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Invalid or missing XSRF token"})
+			return
+		}
 
-		if !strings.HasPrefix(c.ContentType(), "application/json") { // HTML forms on other sites can't send JSON (XSRF protection)
+		if !strings.HasPrefix(c.ContentType(), "application/json") {
 			c.JSON(http.StatusUnsupportedMediaType, gin.H{"error": "Expected JSON."})
 			return
 		}

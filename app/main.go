@@ -46,6 +46,10 @@ func main() {
 		fmt.Println("Could not connect to PostgreSQL:", pingErr)
 		return
 	}
+	if err := ensureXSRFSessionsTable(db); err != nil {
+		fmt.Println("Could not initialize XSRF sessions table:", err)
+		return
+	}
 
 	fmt.Println("Successfully connected to PostgreSQL!")
 
@@ -74,8 +78,8 @@ func main() {
 		"templates/ai-tutor.html",
 	)
 
-	router.GET("/login", loginPageHandler)
-	router.GET("/register", registerPageHandler)
+	router.GET("/login", loginPageHandler(db, pubKey))
+	router.GET("/register", registerPageHandler(db, pubKey))
 	router.GET("/", homePageHandler(db, pubKey))
 
 	//live whiteboard
@@ -83,12 +87,12 @@ func main() {
 	LoadLectures() // Objective 4: lecture slides the tutor answers from and cites
 	hub := NewHub()
 	router.GET("/board", BoardPageHandler(pubKey, db))
-	router.GET("/personal-board", PersonalBoardPageHandler(pubKey))
+	router.GET("/personal-board", PersonalBoardPageHandler(pubKey, db))
 	router.GET("/ws", WebSocketHandler(hub, pubKey, db))
 	router.GET("/api/personal-board", PersonalBoardDataHandler(pubKey, db))
 	router.PUT("/api/personal-board", SavePersonalBoardHandler(pubKey, db))
-	router.GET("/ai-tutor", AITutorPageHandler(pubKey))
-	router.POST("/api/ai-tutor/ask", AITutorAskHandler(pubKey))
+	router.GET("/ai-tutor", AITutorPageHandler(pubKey, db))
+	router.POST("/api/ai-tutor/ask", AITutorAskHandler(pubKey, db))
 	// Health check
 	router.GET("/health", func(c *gin.Context) {
 		var currentTime string

@@ -12,6 +12,8 @@ services:
     restart: unless-stopped
 
   app:
+    environment:
+      WS_ALLOWED_ORIGINS: https://live-officehours.duckdns.org
     restart: unless-stopped
 
   auth:

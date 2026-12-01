@@ -8,3 +8,6 @@
 
 *.pem
 auth/keys/
+
+# macOS Finder files
+.DS_Store

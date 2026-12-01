@@ -14,6 +14,9 @@ func main() {
 	dbConn := connectDB()
 	defer dbConn.Close()
 	ensureUsersTable(dbConn)
+	if err := ensureXSRFSessionsTable(dbConn); err != nil {
+		log.Fatalf("Failed to ensure XSRF sessions table: %v", err)
+	}
 
 	//create or load in private key
 	privKey, _, err := loadOrCreateRSAKeys("/app/keys")
@@ -26,7 +29,7 @@ func main() {
 
 	router.POST("/login", loginHandler(dbConn, privKey))
 	router.POST("/register", registerHandler(dbConn))
-	router.POST("/logout", logoutHandler())
+	router.POST("/logout", logoutHandler(dbConn, &privKey.PublicKey))
 	router.GET("/public-key", publicKeyHandler("/app/keys/public.pem"))
 	router.POST("/api/role", saveRoleHandler(dbConn, &privKey.PublicKey))
 	router.GET("/api/ta-approval", approvalPageHandler(dbConn))

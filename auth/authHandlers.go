@@ -41,6 +41,10 @@ func publicKeyHandler(pubKeyPath string) gin.HandlerFunc {
 
 func loginHandler(db *sql.DB, privKey *rsa.PrivateKey) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if !verifyXSRFRequest(db, c, nil) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Invalid or missing XSRF token"})
+			return
+		}
 		var req struct {
 			Username string `json:"username"`
 			Password string `json:"password"`
@@ -90,7 +94,7 @@ func loginHandler(db *sql.DB, privKey *rsa.PrivateKey) gin.HandlerFunc {
 			RegisteredClaims: jwt.RegisteredClaims{
 				Subject:   fmt.Sprintf("%d", userID),
 				IssuedAt:  jwt.NewNumericDate(now),
-				ExpiresAt: jwt.NewNumericDate(now.Add(24 * time.Hour)),
+				ExpiresAt: jwt.NewNumericDate(now.Add(time.Hour)),
 			},
 		}
 
@@ -102,12 +106,19 @@ func loginHandler(db *sql.DB, privKey *rsa.PrivateKey) gin.HandlerFunc {
 			return
 		}
 
+		// Upgrade the guest browser session to this authenticated user and rotate its XSRF token.
+		if err := bindXSRFSessionToUser(db, c, userID); err != nil {
+			fmt.Println("Failed to bind XSRF session after login:", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not establish secure session"})
+			return
+		}
+
 		// Set cookie with the signed JWT (24 hours = 86400 seconds)
 		c.SetSameSite(http.SameSiteLaxMode) // other websites can't send this cookie with their POST requests (XSRF)
 		c.SetCookie(
 			"token",     // name
 			signedToken, // value (the JWT)
-			24*60*60,    // maxAge in seconds
+			60*60,       // maxAge in seconds
 			"/",         // path
 			"",          // domain (empty uses current host)
 			isHTTPS(c),  // secure: only sent over HTTPS on the deployed site (still works on http://localhost)
@@ -126,6 +137,10 @@ func loginHandler(db *sql.DB, privKey *rsa.PrivateKey) gin.HandlerFunc {
 
 func registerHandler(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if !verifyXSRFRequest(db, c, nil) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Invalid or missing XSRF token"})
+			return
+		}
 		var req struct {
 			Username string `json:"username"`
 			Password string `json:"password"`
@@ -244,6 +259,10 @@ func saveRoleHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid user information"})
 			return
 		}
+		if !verifyXSRFRequest(db, c, &userID) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Invalid or missing XSRF token"})
+			return
+		}
 
 		taApproved := req.Role == "ta"
 
@@ -304,15 +323,26 @@ func isValidPassword(pw string) bool {
 }
 
 // logs out a user
-func logoutHandler() gin.HandlerFunc {
+func logoutHandler(db *sql.DB, pubKey *rsa.PublicKey) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// Clear the cookie with the same directives it was set with
+		userID, err := authenticatedUserIDFromRequest(c, pubKey)
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Please log in first"})
+			return
+		}
+		if !verifyXSRFRequest(db, c, &userID) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Invalid or missing XSRF token"})
+			return
+		}
+		if err := invalidateXSRFSession(db, c); err != nil {
+			fmt.Println("Failed to invalidate XSRF session:", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not complete logout"})
+			return
+		}
+
 		c.SetSameSite(http.SameSiteLaxMode)
 		c.SetCookie("token", "", -1, "/", "", isHTTPS(c), true)
-
-		c.JSON(http.StatusOK, gin.H{
-			"message": "Logged out successfully",
-		})
+		c.JSON(http.StatusOK, gin.H{"message": "Logged out successfully"})
 	}
 }
 
